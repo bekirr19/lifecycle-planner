@@ -59,3 +59,23 @@ TEACHER_FAMILY = Household(
     income=1057.0, partner_income=0.0, wealth=300.0,
     spending_need=750.0, need_per_child=100.0, children=2,
 )
+
+# Second example: two civil servants, one child aged 2. Both parents work, so there is
+# no spouse allowance; the child allowance (788 TL/month, under 72 months) goes to one parent.
+# Own pay: university-graduate memur 9/1, about 73,070 TL/month net in July 2026, plus 788 TL.
+# Partner pay: nurse (university graduate) 5/1, about 84,880 TL/month net in July 2026.
+# Sources: gulsun.av.tr/memur_maaslari, ayboga.av.tr/memur-maasi-hesaplama (unofficial calculators).
+# The model uses one service history for the household's pension (a simplification).
+# Savings and spending need are example values (assumptions).
+DUAL_EARNER_FAMILY = Household(
+    age=30, service_start_age=23, retire_age=65,
+    income=886.0, partner_income=1019.0, wealth=150.0,
+    spending_need=1300.0, need_per_child=150.0, children=1,
+)
+
+EXAMPLE_HOUSEHOLDS = {
+    "teacher": ("Teacher family", "A teacher (grade 1/4), a spouse who does not work, and two children aged 4 and 10.",
+                TEACHER_FAMILY),
+    "dual": ("Two civil servants", "A civil servant (grade 9/1) and a nurse (grade 5/1), both working, with one child aged 2.",
+             DUAL_EARNER_FAMILY),
+}

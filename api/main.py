@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 
 from lifecycle_sim import (
-    BASELINES, PAY_FLAT, PAY_GROWS, Household, Market, Rule, draw_futures, simulate, summarize,
+    BASELINES, EXAMPLE_HOUSEHOLDS, PAY_FLAT, PAY_GROWS, Household, Market, Rule, draw_futures, simulate, summarize,
 )
 
 MAX_YEARS = 80
@@ -111,6 +111,13 @@ def run_simulation(req: SimulateIn) -> dict:
         "pay_scenario": asdict(pay),
         "rules": {key: _bands(h, rule, pay, fut) for key, rule in rules.items()},
     }
+
+
+@app.get("/households")
+def example_households() -> dict:
+    """Example households the interface can load. Synthetic, with sourced pay figures."""
+    return {key: {"name": name, "description": desc, "household": asdict(h)}
+            for key, (name, desc, h) in EXAMPLE_HOUSEHOLDS.items()}
 
 
 @app.get("/health")

@@ -36,3 +36,11 @@ def test_interface_is_served():
     res = client.get("/")
     assert res.status_code == 200
     assert "Lifecycle Planner" in res.text
+
+
+def test_example_households_are_listed_and_run():
+    examples = client.get("/households").json()
+    assert {"teacher", "dual"} <= set(examples)
+    for ex in examples.values():
+        res = client.post("/simulate", json={"household": ex["household"], "n_paths": 50})
+        assert res.status_code == 200

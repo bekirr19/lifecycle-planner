@@ -1,6 +1,6 @@
 # Lifecycle simulator (Python core)
 
-Yearly household simulator for the CSE 495/496 Project 3 demo. It compares simple saving rules on the same simulated futures. The example household is a Turkish civil-servant (teacher) family.
+Yearly household simulator for the CSE 495/496 Project 3 demo. It compares simple saving rules on the same simulated futures. It comes with two example Turkish civil-servant households: a single-earner teacher family and a dual-earner couple.
 
 All amounts are in **thousands of TL per year, in November 2026 money (real terms)**.
 
@@ -8,7 +8,7 @@ All amounts are in **thousands of TL per year, in November 2026 money (real term
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                  # 12 tests (simulator + API)
+python -m pytest -q                  # 14 tests (simulator + API)
 python run_demo.py                   # comparison table in the terminal
 uvicorn api.main:app --reload        # start the API and the interface
 ```
@@ -16,6 +16,7 @@ uvicorn api.main:app --reload        # start the API and the interface
 Once the API is running:
 - **Interface:** http://127.0.0.1:8000. The page sends every change to the Python simulator and draws what comes back.
 - **API documentation (OpenAPI):** http://127.0.0.1:8000/docs
+- **Example households:** `GET /households`
 - **Endpoint:** `POST /simulate` takes the household, your own rule, the pay scenario (`grow`/`flat`), the seed and the number of paths. It returns percentile bands, median spending, need, shortfall share by age and summary measures for all four rules.
 
 ## Files
@@ -73,6 +74,17 @@ Pension: 32 years × 2% = 64%, times 70% = 44.8% of average pay 100 = 44.8. Year
 | Pay | 1,057k TL/year | Teacher 1/4, July 2026 net pay plus family allowance (unofficial calculators) |
 | Real pay growth / pay shock | 1% / 2% | Assumption ("Pay grows" scenario). Both 0 in "Pay stays the same" |
 | Spending need, savings, child costs | 750k, 300k, 100k per child for 15 years | Example values |
+
+### Example households
+
+| | Teacher family | Two civil servants |
+|---|---|---|
+| Who | Teacher 1/4, spouse not working, 2 children (4 and 10) | Memur 9/1 and nurse 5/1, both working, 1 child (2) |
+| Age / started work / retires | 35 / 23 / 65 | 30 / 23 / 65 |
+| Net pay, thousand TL a year | 1,057 (83,290 + 4,763 family allowance, ×12) | 886 (73,070 + 788 child allowance, ×12) and 1,019 (84,880 ×12) |
+| Savings / spending need / per child | 300 / 750 / 100 | 150 / 1,300 / 150 |
+
+Pay figures are July 2026 net amounts from unofficial calculators (gulsun.av.tr, ayboga.av.tr). Savings and spending needs are example values. The dual-earner pension uses one service history for the whole household, which is a simplification.
 
 ## Known limits
 
