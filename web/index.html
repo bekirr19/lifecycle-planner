@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lifecycle Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a household written as one editable sentence, then rule controls beside one large life-span chart, then the comparison and the assumptions it rests on. */
+:root{
+  --bg:#EEF1F5; --surface:#FFFFFF; --ink:#142033; --muted:#5A6578; --rule:#D3D9E2;
+  --accent:#1D6A55; --accent-mid:#8CC2AE; --accent-soft:#D3E8DF; --phase:#E2E7EE;
+  --bad:#B3262E; --bad-soft:#F1D3D5; --focus:#2F6FDB;
+  --font:"Schibsted Grotesk","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F151D; --surface:#151D28; --ink:#E5EAF1; --muted:#98A3B5; --rule:#2B3646;
+  --accent:#5CC29C; --accent-mid:#2E7360; --accent-soft:#1C3A31; --phase:#1A2330;
+  --bad:#F07178; --bad-soft:#4A2226; --focus:#7FA8FF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F151D; --surface:#151D28; --ink:#E5EAF1; --muted:#98A3B5; --rule:#2B3646;
+  --accent:#5CC29C; --accent-mid:#2E7360; --accent-soft:#1C3A31; --phase:#1A2330;
+  --bad:#F07178; --bad-soft:#4A2226; --focus:#7FA8FF; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:1180px;margin:0 auto}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0}
+.num{font-variant-numeric:tabular-nums}
+
+header.top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;padding-block:28px 8px}
+.brand{font-weight:700;font-size:1.05rem;letter-spacing:-.01em}
+.brand span{color:var(--muted);font-weight:400}
+.note{color:var(--muted);font-size:.875rem;max-width:52ch}
+
+/* The household sentence: the one bold element */
+.household{padding-block:40px 44px;border-bottom:1px solid var(--rule)}
+.household p{margin:0;font-size:clamp(1.35rem,2.6vw,2.15rem);line-height:1.6;letter-spacing:-.015em;max-width:30em;font-weight:500}
+.household input{font:inherit;color:var(--accent);background:transparent;border:0;border-bottom:2px solid var(--accent-mid);
+  padding:0 2px;margin:0 2px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;-moz-appearance:textfield;border-radius:0}
+.household input::-webkit-outer-spin-button,.household input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.household input:focus{border-bottom-color:var(--accent);outline:none;background:var(--accent-soft)}
+.household input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.status{margin-top:14px;font-size:.9375rem;color:var(--muted);min-height:1.5em}
+.status.err{color:var(--bad);font-weight:600}
+.household .hint{margin-top:16px;font-size:.875rem;color:var(--muted);font-weight:400;letter-spacing:0;line-height:1.5}
+.unit{color:var(--muted);font-weight:400}
+
+.work{display:grid;grid-template-columns:290px minmax(0,1fr);gap:48px;padding-block:40px}
+@media (max-width:880px){.work{grid-template-columns:minmax(0,1fr);gap:32px}}
+
+/* Rule picker */
+.rules h2,.section-head h2{font-size:1.05rem;font-weight:700;margin-bottom:4px}
+.rules .sub{color:var(--muted);font-size:.875rem;margin:0 0 16px}
+.rule-list{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;border:0}
+.rule{display:grid;grid-template-columns:18px 1fr;gap:10px;padding:12px 12px 12px 10px;border-left:3px solid transparent;cursor:pointer;align-items:start}
+.rule:hover{background:var(--phase)}
+.rule input{margin:4px 0 0;accent-color:var(--accent)}
+.rule.on{border-left-color:var(--accent);background:var(--surface)}
+.rule b{display:block;font-weight:600}
+.rule small{display:block;color:var(--muted);font-size:.8125rem;line-height:1.4}
+.custom{padding:4px 12px 8px 41px;display:flex;flex-direction:column;gap:14px}
+.slider label{display:flex;justify-content:space-between;font-size:.8125rem;color:var(--muted)}
+.slider label output{color:var(--ink);font-weight:600}
+.slider input{width:100%;accent-color:var(--accent);margin:6px 0 0}
+.seedline{margin-top:24px;font-size:.8125rem;color:var(--muted);border-top:1px solid var(--rule);padding-top:14px}
+.seedline button{font:inherit;color:var(--accent);background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* Charts */
+.charts{display:flex;flex-direction:column;gap:40px;min-width:0}
+.chart-block{min-width:0}
+.chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.chart-head h3{font-size:1.05rem;font-weight:700}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8125rem;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:-1px;border-radius:2px}
+.legend i.line{height:2px;vertical-align:3px;border-radius:0}
+.legend i.dash{height:0;border-top:2px dashed var(--ink);vertical-align:3px;background:none}
+.takeaway{margin:0 0 12px;font-size:.9375rem;max-width:62ch}
+.takeaway strong{font-weight:600}
+.plot{position:relative;width:100%}
+.plot svg{display:block;width:100%;height:auto;overflow:visible}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+@media (max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--rule);padding:8px 10px;font-size:.8125rem;line-height:1.45;
+  box-shadow:0 4px 14px rgba(20,32,51,.12);white-space:nowrap;z-index:2;font-variant-numeric:tabular-nums}
+.tip b{display:block;font-weight:700;margin-bottom:2px}
+.tip span{color:var(--muted)}
+details.table-view{margin-top:10px;font-size:.875rem}
+details.table-view summary{cursor:pointer;color:var(--muted)}
+.scroll{overflow-x:auto}
+
+/* Tables */
+section.block{padding-block:32px;border-top:1px solid var(--rule)}
+.section-head{margin-bottom:16px}
+.section-head p{margin:4px 0 0;color:var(--muted);font-size:.875rem;max-width:70ch}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+#compare td:not(:first-child),#wealthTable td{font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:500;color:var(--muted);font-size:.8125rem;line-height:1.35;vertical-align:bottom}
+tbody tr.sel{background:var(--surface)}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+td .ci{display:block;color:var(--muted);font-size:.78rem}
+.best{color:var(--accent);font-weight:700}
+.assume td:nth-child(2){font-weight:600}
+.assume td:nth-child(4){color:var(--muted)}
+.assume td.basis{text-align:left;color:var(--muted);font-size:.8125rem;min-width:260px;max-width:420px}
+.assume td.basis a{color:var(--accent)}
+.assume td:nth-child(2){min-width:120px}
+.tag{display:inline-block;font-size:.75rem;padding:1px 7px;border-radius:999px;border:1px solid var(--rule);color:var(--muted);white-space:nowrap}
+.tag.user{border-color:var(--accent-mid);color:var(--accent)}
+.tag.review{border-color:var(--bad-soft);color:var(--bad)}
+footer{color:var(--muted);font-size:.8125rem;padding-top:24px;border-top:1px solid var(--rule);max-width:80ch}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">Lifecycle Planner <span>connected to the Python simulator</span></div>
+    <div class="note">Synthetic household. Educational comparison of simple saving rules, not financial advice. Calibrated to Türkiye. All amounts are in thousands of lira per year, in November 2026 money (real terms).</div>
+  </header>
+
+  <section class="household" aria-label="Household">
+    <p>
+      I am <input id="age" type="number" min="18" max="70" value="35" style="width:2.6ch" aria-label="Current age">,
+      a civil servant since <input id="start" type="number" min="18" max="60" value="23" style="width:2.6ch" aria-label="Age when public service started">,
+      and plan to retire at <input id="ret" type="number" min="40" max="80" value="65" style="width:2.6ch" aria-label="Retirement age">.
+      My net pay is <input id="inc" type="number" min="0" step="10" value="1057" style="width:4.8ch" aria-label="Own net pay, thousand lira per year"><span class="unit">k</span>
+      a year and my partner earns <input id="partner" type="number" min="0" step="50" value="0" style="width:4.2ch" aria-label="Partner income, thousand lira per year"><span class="unit">k</span>.
+      We have <input id="wealth" type="number" min="0" step="50" value="300" style="width:4.2ch" aria-label="Current savings, thousand lira"><span class="unit">k</span> saved,
+      need <input id="spend" type="number" min="0" step="50" value="750" style="width:4.2ch" aria-label="Yearly spending need, thousand lira"><span class="unit">k</span> a year to live,
+      and <input id="perdep" type="number" min="0" step="10" value="100" style="width:3.6ch" aria-label="Extra need per child, thousand lira per year"><span class="unit">k</span> more for each of our
+      <input id="deps" type="number" min="0" max="8" value="2" style="width:1.8ch" aria-label="Number of children"> children.
+    </p>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <div class="hint">Example household: a teacher (grade 1/4) with a spouse who does not work and two children, aged 4 and 10. Pay is the July 2026 net salary plus family allowance. Change any number and every chart reruns on the same simulated futures.</div>
+  </section>
+
+  <div class="work">
+    <aside class="rules">
+      <h2>Saving rule</h2>
+      <p class="sub">A rule sets how much of income to save, how much of savings to hold in the stock fund, and how much to withdraw each year after retiring.</p>
+      <fieldset class="rule-list" id="ruleList"><legend class="sub" style="padding:0;margin:0 0 8px">Choose the rule shown in the charts</legend></fieldset>
+      <fieldset class="rule-list" id="scenList" style="margin-top:24px"><legend class="sub" style="padding:0;margin:0 0 8px;font-weight:700;color:var(--ink);font-size:1.05rem">Pay scenario</legend>
+        <label class="rule on" id="scen-grow"><input type="radio" name="scen" value="grow" checked><span><b>Pay grows</b><small>Raises keep up with inflation, plus 1% a year from promotions and small random changes.</small></span></label>
+        <label class="rule" id="scen-flat"><input type="radio" name="scen" value="flat"><span><b>Pay stays the same</b><small>Inflation left out. Pay never changes until retirement, with no growth and no random changes.</small></span></label>
+      </fieldset>
+      <div class="seedline" id="seedline"></div>
+    </aside>
+
+    <div class="charts">
+      <div class="chart-block">
+        <div class="chart-head">
+          <h3>Savings over a lifetime</h3>
+          <div class="legend"><span><i class="line" style="background:var(--accent)"></i>Median future</span><span><i style="background:var(--accent-mid)"></i>Middle half of futures</span><span><i style="background:var(--accent-soft)"></i>90% of futures</span></div>
+        </div>
+        <p class="takeaway" id="wealthTake"></p>
+        <div class="plot" id="wealthPlot"></div>
+        <details class="table-view"><summary>Show savings by age as a table</summary><div class="scroll" id="wealthTable"></div></details>
+      </div>
+
+      <div class="pair">
+        <div class="chart-block">
+          <div class="chart-head">
+            <h3>Spending against need</h3>
+          </div>
+          <div class="legend" style="margin-bottom:8px"><span><i class="line" style="background:var(--accent)"></i>Median spending</span><span><i class="dash"></i>Spending need</span></div>
+          <p class="takeaway" id="spendTake"></p>
+          <div class="plot" id="spendPlot"></div>
+        </div>
+        <div class="chart-block">
+          <div class="chart-head">
+            <h3>Futures falling short</h3>
+          </div>
+          <div class="legend" style="margin-bottom:8px"><span><i style="background:var(--bad)"></i>Share of futures where spending is below need</span></div>
+          <p class="takeaway" id="shortTake"></p>
+          <div class="plot" id="shortPlot"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="block">
+    <div class="section-head">
+      <h2>How the rules compare</h2>
+      <p id="compareNote"></p>
+    </div>
+    <div class="scroll"><table id="compare"></table></div>
+  </section>
+
+  <section class="block">
+    <div class="section-head">
+      <h2>What this rests on</h2>
+      <p>Every number the simulator uses, where it comes from, and which ones still need the advisor's review.</p>
+    </div>
+    <div class="scroll"><table class="assume" id="assume"></table></div>
+  </section>
+
+  <footer>
+    Each year, income arrives first, then spending, and what is left is invested: W<sub>t+1</sub> = (W<sub>t</sub> + Y<sub>t</sub> − C<sub>t</sub>)(1 + w<sub>t</sub><sup>T</sup>R<sub>t+1</sub>). Spending never exceeds available money, and there is no borrowing or short selling. Every rule is tested on the same simulated futures, and decisions use only what is known in that year.
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const CONST={endAge:90,g:0.01,sy:0.02,accrual:0.02,cap:0.90,premShare:0.70,eqMean:0.04,eqVol:0.24,safe:0.02,depYears:15,N:1000};
+let seed=2026;
+
+const RULES=[
+  {id:"steady",name:"Steady saver",desc:"Save 10%, hold 60% in stocks, withdraw 4% a year.",s:.10,e:.60,wr:.04},
+  {id:"age",name:"Age-based",desc:"Save 15%, hold (100 − age)% in stocks, withdraw 4% a year.",s:.15,e:null,wr:.04,glide:true},
+  {id:"cautious",name:"Cautious",desc:"Save 10%, hold 20% in stocks, withdraw 4% a year.",s:.10,e:.20,wr:.04},
+  {id:"custom",name:"Your rule",desc:"Set the three numbers yourself.",s:.20,e:.70,wr:.05,custom:true}
+];
+let selected="steady";
+let scen="grow";
+const pay=()=>scen==="flat"?{g:0,sy:0}:{g:CONST.g,sy:CONST.sy};
+
+/* ---------- Python simulator API ---------- */
+// Served by FastAPI at the same address; opened as a local file, it calls the default uvicorn address.
+const API=location.protocol.startsWith("http")?location.origin:"http://127.0.0.1:8000";
+let reqId=0;
+function readHousehold(){
+  const v=id=>{const x=parseFloat($(id).value);return isFinite(x)?x:0;};
+  let age=Math.round(Math.min(70,Math.max(18,v("age"))));
+  let ret=Math.round(Math.min(80,Math.max(age,v("ret"))));
+  let start=Math.round(Math.min(ret,Math.max(18,v("start"))));
+  return {age,ret,start,inc:Math.max(0,v("inc")),partner:Math.max(0,v("partner")),wealth:Math.max(0,v("wealth")),
+    spend:Math.max(0,v("spend")),perdep:Math.max(0,v("perdep")),deps:Math.max(0,Math.round(v("deps")))};
+}
+
+function status(msg,isErr){const el=$("status");el.textContent=msg||"";el.classList.toggle("err",!!isErr);}
+/* ---------- formatting ---------- */
+function money(v){const a=Math.abs(v);if(a>=1000)return "₺"+(v/1000).toFixed(a>=10000?0:1)+"M";return "₺"+Math.round(v)+"k";}
+const pctf=x=>(x*100).toFixed(x<.1&&x>0?1:0)+"%";
+
+/* ---------- charts (hand-drawn SVG, one scale per chart) ---------- */
+const NS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function niceStep(v){const p=Math.pow(10,Math.floor(Math.log10(v)));const f=v/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p;}
+function niceScale(v){if(!(v>0))v=1;const step=niceStep(v/4);const n=Math.ceil(v/step-1e-9);return {max:n*step,n};}
+function chart(host,o){
+  host.innerHTML="";
+  const W=Math.max(280,host.clientWidth),H=o.height||Math.round(Math.min(380,Math.max(220,W*0.42)));
+  const m={l:o.ml||56,r:12,t:22,b:30};
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:"img","aria-label":o.label},host);
+  const x0=o.x[0],x1=o.x[o.x.length-1];
+  const X=a=>m.l+(a-x0)/(x1-x0||1)*(W-m.l-m.r);
+  const sc=niceScale(o.ymax),ymax=sc.max,Y=v=>m.t+(1-v/ymax)*(H-m.t-m.b);
+  // retirement phase
+  if(o.ret!=null&&o.ret<x1){
+    const rx=X(Math.max(o.ret,x0));
+    el("rect",{x:rx,y:m.t,width:X(x1)-rx,height:H-m.t-m.b,fill:"var(--phase)"},svg);
+    const t=el("text",{x:rx+8,y:m.t+14,fill:"var(--muted)","font-size":12},svg);t.textContent="Retired from "+o.ret;
+    if(o.ret>x0+3){const t2=el("text",{x:m.l+8,y:m.t+14,fill:"var(--muted)","font-size":12},svg);t2.textContent="Working";}
+  }
+  // grid + y ticks
+  for(let i=0;i<=sc.n;i++){const v=ymax*i/sc.n,y=Y(v);
+    el("line",{x1:m.l,x2:W-m.r,y1:y,y2:y,stroke:"var(--rule)","stroke-width":1},svg);
+    const t=el("text",{x:m.l-8,y:y+4,"text-anchor":"end",fill:"var(--muted)","font-size":12},svg);t.textContent=o.yfmt(v);}
+  // x ticks every 10 years
+  for(let a=Math.ceil(x0/10)*10;a<=x1;a+=10){const t=el("text",{x:X(a),y:H-8,"text-anchor":"middle",fill:"var(--muted)","font-size":12},svg);t.textContent=a;}
+  // layers
+  o.layers.forEach(L=>{
+    if(L.type==="band"){
+      let d="";L.lo.forEach((v,i)=>{d+=(i?"L":"M")+X(L.x[i])+","+Y(Math.min(v,ymax));});
+      for(let i=L.hi.length-1;i>=0;i--)d+="L"+X(L.x[i])+","+Y(Math.min(L.hi[i],ymax));
+      el("path",{d:d+"Z",fill:L.fill,stroke:"none"},svg);
+    }else if(L.type==="line"){
+      let d="";L.y.forEach((v,i)=>{d+=(i?"L":"M")+X(L.x[i])+","+Y(Math.min(v,ymax));});
+      el("path",{d,fill:"none",stroke:L.stroke,"stroke-width":2,"stroke-dasharray":L.dash||"none","stroke-linejoin":"round"},svg);
+    }else if(L.type==="bars"){
+      const bw=Math.max(1,(W-m.l-m.r)/L.y.length-2);
+      L.y.forEach((v,i)=>{if(v<=0)return;const x=X(L.x[i])-bw/2,y=Y(v);el("rect",{x,y,width:bw,height:Math.max(0,Y(0)-y),fill:L.fill,rx:Math.min(2,bw/2)},svg);});
+    }
+  });
+  el("line",{x1:m.l,x2:W-m.r,y1:Y(0),y2:Y(0),stroke:"var(--muted)","stroke-width":1},svg);
+  // hover
+  const cross=el("line",{y1:m.t,y2:H-m.b,stroke:"var(--ink)","stroke-width":1,opacity:0},svg);
+  const tip=document.createElement("div");tip.className="tip";tip.hidden=true;host.appendChild(tip);
+  const hit=el("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:"transparent"},svg);
+  function show(clientX){
+    const r=svg.getBoundingClientRect(),sx=(clientX-r.left)*W/r.width;
+    let a=Math.round(x0+(sx-m.l)/(W-m.l-m.r)*(x1-x0));a=Math.max(x0,Math.min(o.tipMax??x1,a));
+    const i=a-x0;cross.setAttribute("x1",X(a));cross.setAttribute("x2",X(a));cross.setAttribute("opacity",.35);
+    tip.innerHTML=o.tip(i,a);tip.hidden=false;
+    const px=X(a)*r.width/W,tw=tip.offsetWidth;
+    tip.style.left=(px+12+tw>r.width?px-12-tw:px+12)+"px";tip.style.top="8px";
+  }
+  hit.addEventListener("pointermove",e=>show(e.clientX));
+  hit.addEventListener("pointerdown",e=>show(e.clientX));
+  hit.addEventListener("pointerleave",()=>{tip.hidden=true;cross.setAttribute("opacity",0);});
+}
+
+/* ---------- render ---------- */
+let results={},hh=null;
+function buildRules(){
+  const fs=$("ruleList");
+  RULES.forEach(r=>{
+    const lab=document.createElement("label");lab.className="rule";lab.id="rule-"+r.id;
+    lab.innerHTML=`<input type="radio" name="rule" value="${r.id}" id="r-${r.id}"><span><b>${r.name}</b><small>${r.desc}</small></span>`;
+    fs.appendChild(lab);
+    if(r.custom){
+      const c=document.createElement("div");c.className="custom";
+      c.innerHTML=[["s","Save of income",0,40,1],["e","Stocks in savings",0,100,5],["wr","Withdraw after retiring",2,8,.5]].map(([k,l,mi,ma,st])=>
+        `<div class="slider"><label for="c-${k}">${l}<output id="o-${k}"></output></label><input type="range" id="c-${k}" min="${mi}" max="${ma}" step="${st}" value="${r[k]*100}"></div>`).join("");
+      fs.appendChild(c);
+      c.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",()=>{
+        const R=RULES[3];R.s=+$("c-s").value/100;R.e=+$("c-e").value/100;R.wr=+$("c-wr").value/100;
+        selected="custom";$("r-custom").checked=true;syncCustom();run();}));
+    }
+  });
+  fs.addEventListener("change",e=>{if(e.target.name==="rule"){selected=e.target.value;paint();}});
+  $("r-"+selected).checked=true;syncCustom();
+}
+function syncCustom(){const R=RULES[3];$("o-s").textContent=Math.round(R.s*100)+"%";$("o-e").textContent=Math.round(R.e*100)+"%";$("o-wr").textContent=(R.wr*100).toFixed(1)+"%";
+  R.desc=`Save ${Math.round(R.s*100)}%, hold ${Math.round(R.e*100)}% in stocks, withdraw ${(R.wr*100).toFixed(1)}% a year.`;}
+
+async function run(){
+  hh=readHousehold();
+  const R=RULES[3],my=++reqId;
+  const body={household:{age:hh.age,service_start_age:hh.start,retire_age:hh.ret,income:hh.inc,partner_income:hh.partner,
+      wealth:hh.wealth,spending_need:hh.spend,need_per_child:hh.perdep,children:hh.deps},
+    custom_rule:{saving_rate:R.s,equity_share:R.e,withdrawal_rate:R.wr},pay_scenario:scen,seed,n_paths:CONST.N};
+  status("Running the simulator…");
+  try{
+    const res=await fetch(API+"/simulate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(!res.ok){const t=await res.json().catch(()=>({}));throw new Error(t.detail?JSON.stringify(t.detail):"The simulator answered with status "+res.status+".");}
+    const d=await res.json();
+    if(my!==reqId)return;   // a newer request is already on its way
+    const mk=d.market;
+    Object.assign(CONST,{endAge:mk.end_age,eqMean:mk.equity_mean,eqVol:mk.equity_vol,safe:mk.safe_return,accrual:mk.accrual,
+      cap:mk.accrual_cap,premShare:mk.pensionable_share,depYears:mk.child_years,N:d.n_paths});
+    if(scen==="grow"){CONST.g=d.pay_scenario.real_growth;CONST.sy=d.pay_scenario.shock_vol;}
+    for(const k in d.rules){const r=d.rules[k],u=r.summary;
+      results[k]={ages:r.ages,w5:r.wealth_p5,w25:r.wealth_p25,w50:r.wealth_p50,w75:r.wealth_p75,w95:r.wealth_p95,
+        c50:r.consumption_median,need:r.need,short:r.share_short_by_age,T:r.need.length,
+        m:{retMed:u.median_wealth_at_retirement,ret5:u.p5_wealth_at_retirement,pAny:u.share_paths_short,lo:u.share_paths_short_low,
+           hi:u.share_paths_short_high,yrs:u.mean_shortfall_years,cons:u.mean_consumption,end:u.median_wealth_at_end}};}
+    status("");paint();
+  }catch(e){
+    if(my!==reqId)return;
+    status(e instanceof TypeError?`Cannot reach the simulator at ${API}. Start it in the project folder with: uvicorn api.main:app --reload`:"The simulator rejected these inputs: "+e.message,true);
+  }
+}
+function paint(){
+  if(!results[selected])return;
+  RULES.forEach(r=>$("rule-"+r.id).classList.toggle("on",r.id===selected));
+  ["grow","flat"].forEach(k=>$("scen-"+k).classList.toggle("on",k===scen));
+  const R=RULES.find(r=>r.id===selected),s=results[selected],h=hh;
+  const xs=s.ages, xc=xs.slice(0,s.T);
+  // wealth
+  chart($("wealthPlot"),{label:"Savings by age for "+R.name,x:xs,ret:h.ret,ymax:Math.max(...s.w95)*1.02,yfmt:money,ml:60,
+    layers:[{type:"band",x:xs,lo:s.w5,hi:s.w95,fill:"var(--accent-soft)"},{type:"band",x:xs,lo:s.w25,hi:s.w75,fill:"var(--accent-mid)"},{type:"line",x:xs,y:s.w50,stroke:"var(--accent)"}],
+    tip:(i,a)=>`<b>Age ${a}</b>Median ${money(s.w50[i])}<br><span>Middle half</span> ${money(s.w25[i])} to ${money(s.w75[i])}<br><span>90% of futures</span> ${money(s.w5[i])} to ${money(s.w95[i])}`});
+  const ri=Math.min(s.T,h.ret-h.age);
+  $("wealthTake").innerHTML=h.ret<=h.age?`Already retired, so savings only fund withdrawals from age ${h.age}.`:
+    `Under <strong>${R.name}</strong>, the median household reaches ${h.ret} with <strong>${money(s.w50[ri])}</strong>. In a bad future (1 in 20) it is ${money(s.w5[ri])}.`;
+  // spending
+  const ymax2=Math.max(Math.max(...s.c50),Math.max(...s.need))*1.1;
+  chart($("spendPlot"),{label:"Median spending and spending need by age",x:xc,ret:h.ret,ymax:ymax2,yfmt:money,height:240,tipMax:xc[xc.length-1],
+    layers:[{type:"line",x:xc,y:s.need,stroke:"var(--ink)",dash:"5 4"},{type:"line",x:xc,y:s.c50,stroke:"var(--accent)"}],
+    tip:(i,a)=>`<b>Age ${a}</b>Median spending ${money(s.c50[i])}<br><span>Need</span> ${money(s.need[i])}`});
+  const gapYears=s.c50.filter((c,i)=>c<s.need[i]-1e-9).length;
+  $("spendTake").innerHTML=gapYears===0?"In the median future, spending meets the need every year.":`In the median future, spending is below need in <strong>${gapYears} of ${s.T} years</strong>.`;
+  // shortfall
+  chart($("shortPlot"),{label:"Share of futures with spending below need, by age",x:xc,ret:h.ret,ymax:Math.max(.1,Math.max(...s.short)),yfmt:v=>Math.round(v*100)+"%",height:240,ml:44,tipMax:xc[xc.length-1],
+    layers:[{type:"bars",x:xc,y:s.short,fill:"var(--bad)"}],
+    tip:(i,a)=>`<b>Age ${a}</b>${pctf(s.short[i])} of futures fall short`});
+  const worst=s.short.reduce((b,v,i)=>v>s.short[b]?i:b,0);
+  $("shortTake").innerHTML=s.m.pAny===0?"No simulated future ever falls short of the need.":
+    `<strong>${pctf(s.m.pAny)}</strong> of futures fall short at least once. The riskiest age is ${xc[worst]}, at ${pctf(s.short[worst])}.`;
+  // table view
+  let tv="<table><thead><tr><th>Age</th><th>5th pct</th><th>Median</th><th>95th pct</th></tr></thead><tbody>";
+  xs.forEach((a,i)=>{if(i%5===0||i===xs.length-1)tv+=`<tr><td>${a}</td><td>${money(s.w5[i])}</td><td>${money(s.w50[i])}</td><td>${money(s.w95[i])}</td></tr>`;});
+  $("wealthTable").innerHTML=tv+"</tbody></table>";
+  // comparison
+  const ms=RULES.map(r=>results[r.id].m);
+  const bestOf=(k,dir)=>{const vals=ms.map(m=>m[k]);return dir>0?Math.max(...vals):Math.min(...vals);};
+  const b={retMed:bestOf("retMed",1),ret5:bestOf("ret5",1),pAny:bestOf("pAny",-1),yrs:bestOf("yrs",-1),cons:bestOf("cons",1)};
+  const cell=(k,v,txt)=>`<td class="${Math.abs(v-b[k])<1e-9?"best":""}">${txt}</td>`;
+  let ct=`<thead><tr><th>Rule</th><th>Median savings at ${h.ret}</th><th>Bad case at ${h.ret}<br>(1 in 20)</th><th>Average yearly spending</th><th>Years below need<br>(average)</th><th>Futures falling short<br>(95% interval)</th></tr></thead><tbody>`;
+  RULES.forEach((r,i)=>{const m=ms[i];
+    ct+=`<tr class="${r.id===selected?"sel":""}"><td>${r.name}</td>${cell("retMed",m.retMed,money(m.retMed))}${cell("ret5",m.ret5,money(m.ret5))}${cell("cons",m.cons,money(m.cons))}${cell("yrs",m.yrs,m.yrs.toFixed(1))}${cell("pAny",m.pAny,pctf(m.pAny)+`<span class="ci">${pctf(m.lo)} to ${pctf(m.hi)}</span>`)}</tr>`;});
+  $("compare").innerHTML=ct+"</tbody>";
+  $("compareNote").textContent=`All four rules run on the same ${CONST.N.toLocaleString("en")} simulated futures. The best value in each column is highlighted. These are baselines only: the search for a better rule comes after the demo.`;
+  // assumptions
+  const L=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  const svc=Math.max(0,h.ret-h.start),rate=Math.min(CONST.cap,CONST.accrual*svc);
+  const rows=[
+    ["Current age",h.age,"years","user",""],["Started public service at",h.start,"years","user","Counts toward pension service years."],["Retirement age",h.ret,"years","review","5510 retirement age for this cohort, to check against SGK rules."],
+    ["Own net pay",money(h.inc),"per year","user","Teacher 1/4, July 2026: 83,290 TL a month net plus 4,763 TL family allowance, times 12. "+L("https://gulsun.av.tr/memur_maaslari/","gulsun.av.tr")+", "+L("https://ayboga.av.tr/memur-maasi-hesaplama/","ayboga.av.tr")+" (unofficial calculators)"],
+    ["Partner income",money(h.partner),"per year","user","Spouse does not work in the example."],
+    ["Savings today",money(h.wealth),"","review","Example value."],["Spending need",money(h.spend),"per year","review","Example value, about 70% of pay before children's costs."],["Extra need per child",money(h.perdep)+" for "+CONST.depYears+" years","per year","review","Example value."],["Children",h.deps,"","user",""],
+    ["Pay scenario",scen==="flat"?"Pay stays the same":"Pay grows","","user",scen==="flat"?"Inflation left out: pay is fixed at today's level until retirement.":"Raises keep up with inflation, plus promotions."],
+    ["Real pay growth",pctf(pay().g),"per year","review",scen==="flat"?"Set to zero in this scenario.":"Pay raises track inflation; the extra 1% stands for grade and step promotions."],
+    ["Pay uncertainty",pctf(pay().sy),"std. dev., per year","review",scen==="flat"?"Set to zero in this scenario.":"Kept low: civil service pay is stable and job loss is rare."],
+    ["Pension",`${pctf(rate)} of career-average pay counted for pension, ${pctf(CONST.premShare)} of net pay counted`,"per year","review","5510: 2% per year of service, capped at 90%. "+L("https://www.memurlar.net/haber/972476","memurlar.net")+". The 70% share of net pay counted toward pension is our assumption."],
+    ["Stock fund (BIST 100) real return",pctf(CONST.eqMean)+" mean, "+pctf(CONST.eqVol)+" volatility","per year, lognormal","review","Volatility from monthly s.d. 6.84% in 2018–2025 (Taşkıran 2026, "+L("https://www.sciencedirect.com/science/article/pii/S2214845026001377","Borsa Istanbul Review")+"). The mean is our assumption; TÜİK reports a real return of −13.5% for 2025."],
+    ["Low-risk asset (deposit) real return",pctf(CONST.safe),"per year, fixed","review","TÜİK 2025 real returns: deposits +6.25%, government bonds +4.72% ("+L("https://www.cnbce.com/piyasalar/tuik-acikladi-2025te-hangi-yatirim-araci-ne-kazandirdi-borsa-dolar-euro-altin-reel-getiri-ne-kadar-h22664","CNBC-e")+"). Earlier years were negative, so 2% is a middle value."],
+    ["Simulation ends at age",CONST.endAge,"years","review",""],
+    ["Simulated futures",CONST.N.toLocaleString("en"),"paths, seed "+seed,"rule",""]];
+  const tg={user:'<span class="tag user">Your input</span>',review:'<span class="tag review">Assumption, to review with advisor</span>',rule:'<span class="tag">Simulation setting</span>'};
+  $("assume").innerHTML="<thead><tr><th>Parameter</th><th>Value</th><th>Source</th><th>Unit</th><th>Basis</th></tr></thead><tbody>"+rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${tg[r[3]]}</td><td>${r[2]}</td><td class="basis">${r[4]}</td></tr>`).join("")+"</tbody>";
+  $("seedline").innerHTML=`Running ${CONST.N.toLocaleString("en")} futures from seed ${seed}. <button type="button" id="reseed">Draw new futures</button>`;
+  $("reseed").onclick=()=>{seed=(seed*1103515245+12345)>>>0;seed=seed%100000;run();};
+}
+
+let tmr=null;
+document.querySelectorAll(".household input").forEach(i=>i.addEventListener("input",()=>{clearTimeout(tmr);tmr=setTimeout(run,180);}));
+let rw=null;window.addEventListener("resize",()=>{clearTimeout(rw);rw=setTimeout(paint,150);});
+$("scenList").addEventListener("change",e=>{if(e.target.name==="scen"){scen=e.target.value;run();}});
+buildRules();run();
+})();
+</script>
+
+</body>
+</html>

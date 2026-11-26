@@ -1,0 +1,61 @@
+"""Inputs and assumptions for the simulator.
+
+Everything is in thousands of Turkish lira per year, in November 2026 money
+(real terms). Inflation is therefore not modelled explicitly: a pay that
+"keeps up with inflation" has zero real growth.
+
+Each assumption carries its source or is marked as an assumption to review
+with the advisor. Keep this file and the parameter table in the report in sync.
+"""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Household:
+    """What the user enters."""
+    age: int                     # current age, years
+    service_start_age: int       # age when pension-counted work started, years
+    retire_age: int              # planned retirement age, years
+    income: float                # own net pay, thousand TL per year
+    partner_income: float        # partner net pay, thousand TL per year
+    wealth: float                # savings today, thousand TL
+    spending_need: float         # basic yearly spending need, thousand TL
+    need_per_child: float        # extra yearly need per child, thousand TL
+    children: int                # number of children
+
+
+@dataclass(frozen=True)
+class Market:
+    """Assumptions about the economy. All real (inflation-adjusted)."""
+    end_age: int = 90                 # last simulated age. Assumption.
+    equity_mean: float = 0.04         # stock fund (BIST 100) mean real return. Assumption.
+    equity_vol: float = 0.24          # stock fund volatility: monthly s.d. 6.84% (2018-2025),
+                                      # Taskiran 2026, Borsa Istanbul Review, times sqrt(12).
+    safe_return: float = 0.02         # deposit real return. TUIK 2025: +6.25%, earlier years
+                                      # negative, so 2% is a middle value. Assumption.
+    accrual: float = 0.02             # 5510 pension: 2% per year of service (memurlar.net).
+    accrual_cap: float = 0.90         # 5510 pension: rate capped at 90% (memurlar.net).
+    pensionable_share: float = 0.70   # share of net pay counted toward pension. Assumption.
+    child_years: int = 15             # years the per-child cost lasts from today. Assumption.
+
+
+@dataclass(frozen=True)
+class PayScenario:
+    """How pay evolves until retirement."""
+    name: str
+    real_growth: float   # yearly real pay growth
+    shock_vol: float     # s.d. of yearly log pay shock
+
+
+PAY_GROWS = PayScenario("Pay grows", real_growth=0.01, shock_vol=0.02)   # assumption
+PAY_FLAT = PayScenario("Pay stays the same", real_growth=0.0, shock_vol=0.0)
+
+# Example household: teacher (grade 1/4), spouse not working, two children aged 4 and 10.
+# July 2026 net pay 83,290 TL/month + 4,763 TL family allowance, times 12 = 1,057k TL/year.
+# Sources: gulsun.av.tr/memur_maaslari, ayboga.av.tr/memur-maasi-hesaplama (unofficial calculators).
+# Savings and spending need are example values (assumptions).
+TEACHER_FAMILY = Household(
+    age=35, service_start_age=23, retire_age=65,
+    income=1057.0, partner_income=0.0, wealth=300.0,
+    spending_need=750.0, need_per_child=100.0, children=2,
+)

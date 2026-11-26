@@ -1,0 +1,86 @@
+# Lifecycle simulator (Python core)
+
+Yearly household simulator for the CSE 495/496 Project 3 demo. It compares simple saving rules on the same simulated futures. The example household is a Turkish civil-servant (teacher) family.
+
+All amounts are in **thousands of TL per year, in November 2026 money (real terms)**.
+
+## Running it
+
+```bash
+pip install -r requirements.txt
+python -m pytest -q                  # 12 tests (simulator + API)
+python run_demo.py                   # comparison table in the terminal
+uvicorn api.main:app --reload        # start the API and the interface
+```
+
+Once the API is running:
+- **Interface:** http://127.0.0.1:8000. The page sends every change to the Python simulator and draws what comes back.
+- **API documentation (OpenAPI):** http://127.0.0.1:8000/docs
+- **Endpoint:** `POST /simulate` takes the household, your own rule, the pay scenario (`grow`/`flat`), the seed and the number of paths. It returns percentile bands, median spending, need, shortfall share by age and summary measures for all four rules.
+
+## Files
+
+| File | Contents |
+|---|---|
+| `lifecycle_sim/params.py` | Household inputs, market assumptions and pay scenarios, with sources |
+| `lifecycle_sim/rules.py` | Rules (saving rate, stock share, withdrawal rate) and the three baselines |
+| `lifecycle_sim/futures.py` | Random futures from a fixed seed, plus fixed futures for hand-checked examples |
+| `lifecycle_sim/simulator.py` | The budget equation run year by year, and the summary measures |
+| `tests/test_simulator.py` | Hand-checked examples and the rules that must always hold |
+| `api/main.py` | FastAPI service: `POST /simulate`, `GET /health`, and the interface at `/` |
+| `web/index.html` | Interface. Gets all of its calculations from the API (the React version will be built from this) |
+| `tests/test_api.py` | API tests: response shape, repeatability, bad inputs, interface served |
+| `.github/workflows/tests.yml` | CI: runs the tests on every push and pull request |
+
+## Budget equation
+
+Each year: income arrives, the rule chooses spending, and the rest is invested.
+
+W(t+1) = (W(t) + Y(t) − C(t)) × (1 + w·R_stock + (1 − w)·R_safe), with 0 ≤ C(t) ≤ W(t) + Y(t) and 0 ≤ w ≤ 1.
+
+After retirement, income is the pension: min(90%, 2% × years of service) × 70% × career-average pay.
+
+## Hand-checked examples
+
+**Example 1.** Age 60, retires at 62, started work at 30. Pay 100, savings 50, need 70. Rule: save 20%, 50% in stocks, withdraw 4%. Safe return 2%. Stock returns +10%, −20%, +5%.
+
+| Year | Age | Income | Spending | Invested | Return | Savings at the end |
+|---|---|---|---|---|---|---|
+| 0 | 60 | 100 | 80 | 70 | 0.5×10% + 0.5×2% = 6% | 74.2 |
+| 1 | 61 | 100 | 80 | 94.2 | 0.5×(−20%) + 0.5×2% = −9% | 85.722 |
+| 2 | 62 | 44.8 | 44.8 + 0.04×85.722 = 48.229 | 82.293 | 0.5×5% + 0.5×2% = 3.5% | 85.173 |
+
+Pension: 32 years × 2% = 64%, times 70% = 44.8% of average pay 100 = 44.8. Year 2 is a shortfall, because 48.2 < 70.
+
+**Example 2.** Spending limit. Age 40, retires at 41, started work at 40. Pay 50, savings 10, need 30. Rule: save 10%, stock share (100 − age)%, withdraw 150%. All stock returns 0%, safe return 2%.
+
+| Year | Income | Rule asks for | Spending | Savings at the end |
+|---|---|---|---|---|
+| 0 | 50 | 45 | 45 | 15 × (1 + 0.4×2%) = 15.12 |
+| 1 | 0.7 | 0.7 + 1.5×15.12 = 23.38 | 15.82 (everything available) | 0 |
+| 2 | 0.7 | 0.7 | 0.7 | 0 |
+
+## Assumptions to review with the advisor
+
+| Parameter | Value | Basis |
+|---|---|---|
+| Stock fund (BIST 100) real return | 4% mean | Assumption. TÜİK: −13.5% real in 2025 |
+| Stock fund volatility | 24% | Monthly s.d. 6.84% for 2018–2025 (Taşkıran 2026, Borsa Istanbul Review) × √12 |
+| Deposit real return | 2% | Assumption. TÜİK 2025: +6.25%, but earlier years were negative |
+| Pension accrual | 2% per year, max 90% | Law 5510 (memurlar.net) |
+| Share of pay counted toward pension | 70% | Assumption |
+| Retirement age | 65 | Assumption, to check against SGK rules |
+| Pay | 1,057k TL/year | Teacher 1/4, July 2026 net pay plus family allowance (unofficial calculators) |
+| Real pay growth / pay shock | 1% / 2% | Assumption ("Pay grows" scenario). Both 0 in "Pay stays the same" |
+| Spending need, savings, child costs | 750k, 300k, 100k per child for 15 years | Example values |
+
+## Known limits
+
+- Both children's costs end at the same time.
+- There is no minimum pension.
+- The deposit return is fixed and carries no inflation risk.
+- There is no score function or rule search yet; those are in the final scope.
+
+## AI assistance
+
+This first version was written with help from Claude (Anthropic). The team must read every line, be able to explain it, and record this disclosure in the report.

@@ -1,0 +1,28 @@
+"""Saving and investment rules (policies).
+
+A rule uses only what is known in the current year (age, income, wealth)
+to choose spending and the stock share.
+"""
+from dataclasses import dataclass
+from typing import Optional
+
+
+@dataclass(frozen=True)
+class Rule:
+    name: str
+    saving_rate: float               # share of pay saved while working
+    equity_share: Optional[float]    # fixed stock share; None means "100 - age" glide path
+    withdrawal_rate: float           # share of savings withdrawn each year after retiring
+
+    def equity_weight(self, age: int) -> float:
+        """Stock share for this age, always between 0 and 1 (no borrowing, no short selling)."""
+        if self.equity_share is None:
+            return min(1.0, max(0.0, (100 - age) / 100))
+        return min(1.0, max(0.0, self.equity_share))
+
+
+BASELINES = {
+    "steady": Rule("Steady saver", saving_rate=0.10, equity_share=0.60, withdrawal_rate=0.04),
+    "age": Rule("Age-based", saving_rate=0.15, equity_share=None, withdrawal_rate=0.04),
+    "cautious": Rule("Cautious", saving_rate=0.10, equity_share=0.20, withdrawal_rate=0.04),
+}
