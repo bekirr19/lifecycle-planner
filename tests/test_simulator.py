@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from lifecycle_sim import (
-    BASELINES, PAY_FLAT, PAY_GROWS, TEACHER_FAMILY, Household, Market, Rule,
+    BASELINES, EXAMPLE_HOUSEHOLDS, PAY_FLAT, PAY_GROWS, TEACHER_FAMILY, Household, Market, Rule,
     draw_futures, fixed_futures, simulate, summarize,
 )
 
@@ -103,3 +103,13 @@ def test_summary_interval_contains_estimate(random_run):
     s = summarize(TEACHER_FAMILY, random_run["steady"])
     lo, hi = s["share_paths_short_ci"]
     assert lo <= s["share_paths_short"] <= hi
+
+
+def test_every_example_household_respects_the_budget():
+    m = Market()
+    fut = draw_futures(3, 200, 80, m)
+    for _, _, h in EXAMPLE_HOUSEHOLDS.values():
+        for rule in BASELINES.values():
+            r = simulate(h, rule, m, PAY_GROWS, fut)
+            assert (r.consumption <= r.wealth[:, :-1] + r.income + 1e-9).all()
+            assert (r.wealth >= -1e-9).all()

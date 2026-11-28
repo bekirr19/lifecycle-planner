@@ -48,6 +48,10 @@ header.top{display:flex;justify-content:space-between;align-items:baseline;gap:1
 .household input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .status{margin-top:14px;font-size:.9375rem;color:var(--muted);min-height:1.5em}
 .status.err{color:var(--bad);font-weight:600}
+.picker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.picker button{font:inherit;font-size:.875rem;color:var(--muted);background:transparent;border:1px solid var(--rule);border-radius:999px;padding:5px 14px;cursor:pointer}
+.picker button:hover{color:var(--ink);border-color:var(--accent-mid)}
+.picker button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:600}
 .household .hint{margin-top:16px;font-size:.875rem;color:var(--muted);font-weight:400;letter-spacing:0;line-height:1.5}
 .unit{color:var(--muted);font-weight:400}
 
@@ -127,6 +131,7 @@ footer{color:var(--muted);font-size:.8125rem;padding-top:24px;border-top:1px sol
   </header>
 
   <section class="household" aria-label="Household">
+    <div class="picker" id="picker" role="group" aria-label="Example households"></div>
     <p>
       I am <input id="age" type="number" min="18" max="70" value="35" style="width:2.6ch" aria-label="Current age">,
       a civil servant since <input id="start" type="number" min="18" max="60" value="23" style="width:2.6ch" aria-label="Age when public service started">,
@@ -139,7 +144,7 @@ footer{color:var(--muted);font-size:.8125rem;padding-top:24px;border-top:1px sol
       <input id="deps" type="number" min="0" max="8" value="2" style="width:1.8ch" aria-label="Number of children"> children.
     </p>
     <div class="status" id="status" role="status" aria-live="polite"></div>
-    <div class="hint">Example household: a teacher (grade 1/4) with a spouse who does not work and two children, aged 4 and 10. Pay is the July 2026 net salary plus family allowance. Change any number and every chart reruns on the same simulated futures.</div>
+    <div class="hint" id="hint">Example household. Change any number and every chart reruns on the same simulated futures.</div>
   </section>
 
   <div class="work">
@@ -418,7 +423,26 @@ let tmr=null;
 document.querySelectorAll(".household input").forEach(i=>i.addEventListener("input",()=>{clearTimeout(tmr);tmr=setTimeout(run,180);}));
 let rw=null;window.addEventListener("resize",()=>{clearTimeout(rw);rw=setTimeout(paint,150);});
 $("scenList").addEventListener("change",e=>{if(e.target.name==="scen"){scen=e.target.value;run();}});
-buildRules();run();
+const FIELD={age:"age",service_start_age:"start",retire_age:"ret",income:"inc",partner_income:"partner",wealth:"wealth",
+  spending_need:"spend",need_per_child:"perdep",children:"deps"};
+let examples={};
+function loadExample(key){
+  const ex=examples[key];if(!ex)return;
+  for(const f in FIELD)$(FIELD[f]).value=ex.household[f];
+  $("hint").textContent=ex.description+" Pay is the July 2026 net salary. Change any number and every chart reruns on the same simulated futures.";
+  document.querySelectorAll("#picker button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.key===key)));
+  run();
+}
+async function loadExamples(){
+  try{
+    const res=await fetch(API+"/households");examples=await res.json();
+    $("picker").innerHTML=Object.entries(examples).map(([k,e])=>`<button type="button" data-key="${k}" aria-pressed="false">${e.name}</button>`).join("");
+    $("picker").addEventListener("click",e=>{const b=e.target.closest("button");if(b)loadExample(b.dataset.key);});
+    loadExample(Object.keys(examples)[0]);
+  }catch(e){run();}
+}
+document.querySelectorAll(".household input").forEach(i=>i.addEventListener("input",()=>document.querySelectorAll("#picker button").forEach(b=>b.setAttribute("aria-pressed","false"))));
+buildRules();loadExamples();
 })();
 </script>
 
