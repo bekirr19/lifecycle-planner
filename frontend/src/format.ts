@@ -1,0 +1,244 @@
+import {
+  ExampleHousehold,
+  Household,
+  MarketParams,
+  PayScenarioId,
+  PayScenarioParams,
+  ScoreConfigParams,
+} from "./types";
+
+export function formatMoney(v: number): string {
+  const abs = Math.abs(v);
+  if (abs >= 1000) {
+    const decimals = abs >= 10000 ? 0 : 1;
+    return `${(v / 1000).toFixed(decimals)}M TL`;
+  }
+  return `${Math.round(v)}k TL`;
+}
+
+export function formatYearlyMoney(v: number): string {
+  return `${Math.round(v).toLocaleString("en-US")}k TL`;
+}
+
+export function formatPct(x: number): string {
+  const pct = x * 100;
+  if (pct > 0 && pct < 10) {
+    return `${pct.toFixed(1)}%`;
+  }
+  return `${Math.round(pct)}%`;
+}
+
+export function formatScore(x: number): string {
+  return x.toFixed(2);
+}
+
+export type SourceKind = "user" | "published" | "review" | "setting";
+
+export interface SourceLink {
+  label: string;
+  href: string;
+}
+
+export interface AssumptionRow {
+  parameter: string;
+  value: string;
+  unit: string;
+  source: SourceKind;
+  basis: string;
+  links?: SourceLink[];
+}
+
+export function householdsMatch(a: Household, b: Household): boolean {
+  return (
+    a.age === b.age &&
+    a.service_start_age === b.service_start_age &&
+    a.retire_age === b.retire_age &&
+    a.income === b.income &&
+    a.partner_income === b.partner_income &&
+    a.wealth === b.wealth &&
+    a.spending_need === b.spending_need &&
+    a.need_per_child === b.need_per_child &&
+    a.children === b.children
+  );
+}
+
+export function buildAssumptionRows(params: {
+  household: Household;
+  activePreset: ExampleHousehold | null;
+  market: MarketParams;
+  payScenarioId: PayScenarioId;
+  payScenario: PayScenarioParams;
+  scoreConfig?: ScoreConfigParams;
+  nPaths: number;
+  seed: number;
+}): AssumptionRow[] {
+  const {
+    household: h,
+    activePreset,
+    market: mk,
+    payScenarioId,
+    payScenario,
+    scoreConfig,
+    nPaths,
+    seed,
+  } = params;
+
+  const isUnmodifiedPreset =
+    activePreset !== null && householdsMatch(h, activePreset.household);
+  const serviceYears = Math.max(0, h.retire_age - h.service_start_age);
+  const pensionAccrual = Math.min(mk.accrual_cap, mk.accrual * serviceYears);
+
+  const ownPayBasis = isUnmodifiedPreset
+    ? `${activePreset.name} preset — July 2026 net pay from unofficial civil-servant calculators.`
+    : "Custom value entered by user.";
+
+  const partnerPayBasis = isUnmodifiedPreset
+    ? h.partner_income > 0
+      ? `${activePreset.name} preset — second earner's July 2026 net pay. Pension uses a single household service history (simplification).`
+      : `${activePreset.name} preset — single-earner household.`
+    : "Custom value entered by user.";
+
+  const rows: AssumptionRow[] = [
+    {
+      parameter: "Current age",
+      value: String(h.age),
+      unit: "years",
+      source: "user",
+      basis: "Starting age of the annual lifecycle simulation.",
+    },
+    {
+      parameter: "Started public service at",
+      value: String(h.service_start_age),
+      unit: "years",
+      source: "user",
+      basis: "Determines service years counted toward the simplified 5510 pension.",
+    },
+    {
+      parameter: "Retirement age",
+      value: String(h.retire_age),
+      unit: "years",
+      source: "review",
+      basis: "Planned retirement age; cohort eligibility to verify against SGK rules.",
+    },
+    {
+      parameter: "Own net pay",
+      value: formatMoney(h.income),
+      unit: "per year (real)",
+      source: isUnmodifiedPreset ? "published" : "user",
+      basis: ownPayBasis,
+      links: isUnmodifiedPreset
+        ? [
+            { label: "gulsun.av.tr", href: "https://gulsun.av.tr/memur_maaslari/" },
+            { label: "ayboga.av.tr", href: "https://ayboga.av.tr/memur-maasi-hesaplama/" },
+          ]
+        : undefined,
+    },
+    {
+      parameter: "Partner net pay",
+      value: formatMoney(h.partner_income),
+      unit: "per year (real)",
+      source: isUnmodifiedPreset && h.partner_income > 0 ? "published" : "user",
+      basis: partnerPayBasis,
+    },
+    {
+      parameter: "Current savings (W₀)",
+      value: formatMoney(h.wealth),
+      unit: "thousand TL",
+      source: isUnmodifiedPreset ? "review" : "user",
+      basis: isUnmodifiedPreset
+        ? "Synthetic example starting wealth."
+        : "Custom starting wealth entered by user.",
+    },
+    {
+      parameter: "Basic spending need",
+      value: formatMoney(h.spending_need),
+      unit: "per year (real)",
+      source: isUnmodifiedPreset ? "review" : "user",
+      basis:
+        "Target used to measure shortfall — not a guaranteed floor (borrowing is prohibited).",
+    },
+    {
+      parameter: "Extra need per child",
+      value: `${formatMoney(h.need_per_child)} × ${h.children} (for ${mk.child_years} yrs)`,
+      unit: "per year (real)",
+      source: "review",
+      basis:
+        "All children's extra costs end together after the child-cost horizon (documented simplification).",
+    },
+    {
+      parameter: "Pay scenario",
+      value: payScenario.name,
+      unit: `growth ${formatPct(payScenario.real_growth)}, shock ${formatPct(payScenario.shock_vol)}`,
+      source: "review",
+      basis:
+        payScenarioId === "flat"
+          ? "Real pay stays constant until retirement with zero random pay shocks."
+          : "Real pay grows 1%/yr (grade/step promotions) with 2% transitory yearly log-normal shocks.",
+    },
+    {
+      parameter: "Pension accrual rule",
+      value: `${formatPct(pensionAccrual)} × ${formatPct(mk.pensionable_share)} of career-avg pay`,
+      unit: "per year (real)",
+      source: "published",
+      basis:
+        "Law 5510 style: 2% per year of service capped at 90%. The 70% share of net pay counted toward pension is an assumption to review.",
+      links: [{ label: "memurlar.net", href: "https://www.memurlar.net/haber/972476" }],
+    },
+    {
+      parameter: "Stock fund (BIST 100) real return",
+      value: `${formatPct(mk.equity_mean)} mean, ${formatPct(mk.equity_vol)} vol`,
+      unit: "per year, lognormal",
+      source: "review",
+      basis:
+        "Volatility calibrated from monthly s.d. 6.84% (2018–2025, Taşkıran 2026) × √12. Mean 4% is an assumption to review (TÜİK 2025 real BIST 100 was −13.5%).",
+      links: [
+        {
+          label: "Borsa Istanbul Review",
+          href: "https://www.sciencedirect.com/science/article/pii/S2214845026001377",
+        },
+      ],
+    },
+    {
+      parameter: "Low-risk asset (deposit) real return",
+      value: formatPct(mk.safe_return),
+      unit: "per year, fixed",
+      source: "review",
+      basis:
+        "Middle real-return assumption. TÜİK 2025 real deposit return was +6.25% (earlier years negative). No inflation risk modelled.",
+      links: [
+        {
+          label: "TÜİK 2025 (CNBC-e)",
+          href: "https://www.cnbce.com/piyasalar/tuik-acikladi-2025te-hangi-yatirim-araci-ne-kazandirdi-borsa-dolar-euro-altin-reel-getiri-ne-kadar-h22664",
+        },
+      ],
+    },
+    {
+      parameter: "Simulation horizon",
+      value: `Age ${h.age} to ${mk.end_age}`,
+      unit: `${mk.end_age - h.age + 1} annual steps`,
+      source: "review",
+      basis: "Fixed end age of 90 (longevity risk not yet modelled).",
+    },
+    {
+      parameter: "Simulated futures",
+      value: `${nPaths.toLocaleString("en-US")} paths`,
+      unit: `seed ${seed}`,
+      source: "setting",
+      basis:
+        "Common random numbers: every rule faces the exact same income and stock-return paths.",
+    },
+  ];
+
+  if (scoreConfig) {
+    rows.push({
+      parameter: "Draft consumption score (CRRA)",
+      value: `γ=${scoreConfig.gamma}, β=${scoreConfig.beta}, floor=${formatMoney(scoreConfig.c_floor)}, bequest=${scoreConfig.bequest_weight}`,
+      unit: "discounted utility",
+      source: "review",
+      basis:
+        "Draft objective proposed for advisor approval before running policy search: u(c) = (max(c, floor)^(1−γ) − 1)/(1−γ). Zero consumption is floored; terminal wealth weight is 0 by default.",
+    });
+  }
+
+  return rows;
+}

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
@@ -19,10 +19,13 @@ from pydantic import BaseModel, Field, model_validator
 from lifecycle_sim import (
     BASELINES, PAY_FLAT, PAY_GROWS, Household, Market, Rule, draw_futures, simulate, summarize,
 )
+from lifecycle_sim.score import DEFAULT_SCORE_CONFIG, score_result
 
 MAX_YEARS = 80
 MARKET = Market()
-WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+ROOT_DIR = Path(__file__).resolve().parent.parent
+WEB_DIR = ROOT_DIR / "web"
+FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
 
 app = FastAPI(title="Lifecycle simulator", version="0.1.0",
               description="Compares saving rules for a household on the same simulated futures.")
@@ -73,6 +76,7 @@ def futures_for(seed: int, n_paths: int):
 def _bands(h: Household, rule: Rule, pay, fut) -> dict:
     r = simulate(h, rule, MARKET, pay, fut)
     s = summarize(h, r)
+    sc = score_result(r, DEFAULT_SCORE_CONFIG)
     q = np.percentile(r.wealth, [5, 25, 50, 75, 95], axis=0)
     lo, hi = s["share_paths_short_ci"]
     return {
@@ -81,6 +85,7 @@ def _bands(h: Household, rule: Rule, pay, fut) -> dict:
         "wealth_p5": q[0].tolist(), "wealth_p25": q[1].tolist(), "wealth_p50": q[2].tolist(),
         "wealth_p75": q[3].tolist(), "wealth_p95": q[4].tolist(),
         "consumption_median": np.median(r.consumption, axis=0).tolist(),
+        "equity_weight": r.equity_weight.tolist(),
         "need": r.need.tolist(),
         "share_short_by_age": r.shortfall.mean(axis=0).tolist(),
         "summary": {
@@ -91,6 +96,12 @@ def _bands(h: Household, rule: Rule, pay, fut) -> dict:
             "share_paths_short": s["share_paths_short"],
             "share_paths_short_low": lo, "share_paths_short_high": hi,
             "median_wealth_at_end": s["median_wealth_at_end"],
+            "draft_score": sc.mean,
+            "draft_score_low": sc.ci_low,
+            "draft_score_high": sc.ci_high,
+            "draft_ce": sc.certainty_equivalent,
+            "draft_ce_low": sc.ce_low,
+            "draft_ce_high": sc.ce_high,
         },
     }
 
@@ -109,6 +120,7 @@ def run_simulation(req: SimulateIn) -> dict:
         "n_paths": req.n_paths,
         "market": asdict(MARKET),
         "pay_scenario": asdict(pay),
+        "score_config": asdict(DEFAULT_SCORE_CONFIG),
         "rules": {key: _bands(h, rule, pay, fut) for key, rule in rules.items()},
     }
 
@@ -118,6 +130,18 @@ def health() -> dict:
     return {"status": "ok", "version": app.version}
 
 
+@app.get("/assets/{file_path:path}", include_in_schema=False)
+def frontend_assets(file_path: str):
+    assets_dir = (FRONTEND_DIST / "assets").resolve()
+    target = (assets_dir / file_path).resolve()
+    if not target.is_relative_to(assets_dir) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Asset not found")
+    return FileResponse(target)
+
+
 @app.get("/", include_in_schema=False)
 def index():
+    react_index = FRONTEND_DIST / "index.html"
+    if react_index.is_file():
+        return FileResponse(react_index)
     return FileResponse(WEB_DIR / "index.html")
