@@ -149,6 +149,8 @@ def frontend_assets(file_path: str):
 @app.get("/", include_in_schema=False)
 def index():
     react_index = FRONTEND_DIST / "index.html"
+    # no-cache so browsers always pick up the latest build's asset names
+    headers = {"Cache-Control": "no-cache"}
     if react_index.is_file():
-        return FileResponse(react_index)
-    return FileResponse(WEB_DIR / "index.html")
+        return FileResponse(react_index, headers=headers)
+    return FileResponse(WEB_DIR / "index.html", headers=headers)
