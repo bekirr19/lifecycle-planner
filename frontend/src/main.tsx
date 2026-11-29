@@ -4,9 +4,9 @@ import { App } from "./App";
 import { PlannerPage } from "./planner/PlannerPage";
 import "./styles.css";
 
-/** Tiny hash router: "#/new" shows the new design, anything else the classic page. */
+/** Tiny hash router: "#/classic" shows the original page; anything else the new design. */
 function readRoute(): "new" | "classic" {
-  return window.location.hash.startsWith("#/new") ? "new" : "classic";
+  return window.location.hash.startsWith("#/classic") ? "classic" : "new";
 }
 
 function Root() {

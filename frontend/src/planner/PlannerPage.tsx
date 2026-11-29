@@ -333,7 +333,7 @@ export function PlannerPage() {
           </div>
         </div>
         <nav className="np-nav">
-          <a className="np-btn np-btn-ghost" href="#/">
+          <a className="np-btn np-btn-ghost" href="#/classic">
             Classic view
           </a>
           <button

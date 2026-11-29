@@ -495,7 +495,7 @@ export function App() {
           </p>
         </div>
         <div className="top-actions">
-          <a className="action-link" href="#/new">
+          <a className="action-link" href="#/">
             New design
           </a>
           <a className="action-link" href="/docs" target="_blank" rel="noreferrer">
