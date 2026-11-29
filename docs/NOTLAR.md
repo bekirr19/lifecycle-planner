@@ -26,9 +26,9 @@ Hoca önceki sunumu beğenmedi. İstediği şey şu:
 - CRRA skoru ve küçük ızgara araması (`lifecycle_sim/score.py` içinde `grid_search`).
 
 **Eksik ya da farklı**
-1. Risksiz varlık şu an "mevduat" diye geçiyor, hoca devlet tahvili istiyor. Etiket ve getiri varsayımı güncellenecek (karar 1).
+1. ~~Risksiz varlık "mevduat" diye geçiyordu.~~ **Çözüldü (PR #9):** artık devlet tahvili (karar 1).
 2. **"Bu yıl ne yapmalısın?" öneri kartı yok.** En büyük eksik bu. Hesap büyük ölçüde var, `grid_search` API'ye bağlanmadı ve kart arayüzde yok.
-3. Age-based kuralı şu an kötü görünüyor. Sebebi glide path değil: kural %15 biriktiriyor, öğretmen ailesi çocuklu yıllarda ihtiyacının altına düşüyor. Çözüm: karşılaştırmada eşit tasarruf oranı (karar 4) ve ihtiyaç koruması (karar 14).
+3. **Çözüldü (PR #9).** Age-based kuralı eskiden kötü görünüyordu. Sebebi glide path değil: kural %15 biriktiriyor, öğretmen ailesi çocuklu yıllarda ihtiyacının altına düşüyor. Çözüm: karşılaştırmada eşit tasarruf oranı (karar 4) ve ihtiyaç koruması (karar 14).
 
 ## 3. Model kararları
 
@@ -36,28 +36,28 @@ Hoca önceki sunumu beğenmedi. İstediği şey şu:
 
 Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak), **Varsayım** (bizim seçimimiz, hocaya sorulacak).
 
-| # | Konu | Önerilen karar | Kaynak / gerekçe | Tür |
-|---|---|---|---|---|
-| 1 | Risksiz varlık | Devlet tahvili (DİBS), reel getiri %2 | TÜİK, son 12 ay DİBS reel +%3,62. %2 temkinli değer | Yayımlanmış + Varsayım |
-| 2 | Riskli varlık | BIST 100 fonu, reel ortalama %4, oynaklık %24 | Oynaklık: Taşkıran (2026), aylık s.s. %6,84 × √12. %4 ortalama varsayım | Yayımlanmış + Varsayım |
-| 3 | Yaşa göre risk | Hisse payı = (100 − yaş)% | Bogle "yaşın kadar tahvil"; Vanguard hedef tarihli fonlar benzer yol | Yayımlanmış |
-| 4 | Kural karşılaştırmasında tasarruf oranı | Tüm kurallarda aynı (%10) | Guide: "common random draws". Yalnız hisse payının etkisi görülsün | Varsayım (yöntem) |
-| 5 | Öneri kartındaki tasarruf oranı | Haneye göre küçük ızgara aramasıyla seçilir | Şartname: "bounded policy search" | Yayımlanmış (şartname) |
-| 6 | "Bu yıl ne yapmalısın" çıktısı | Bu yılki tasarruf (TL), riskli/risksiz dağılım (TL), emeklilikte beklenen birikim bandı | Guide: kural bugünkü yaş/gelir/servetle karar verir | Yayımlanmış (guide) |
-| 7 | Emeklilik geliri | min(%90, %2 × hizmet yılı) × %70 × kariyer ortalama maaşı | 5510 sayılı Kanun. **%70 bizim varsayımımız** (maaşın emekliliğe sayılan kısmı) | Yayımlanmış + Varsayım |
-| 8 | Emeklilik yaşı | Kullanıcı girer, örnekte 65 | SGK kuralları kontrol edilecek | Kullanıcı |
-| 9 | Maaş | Kullanıcı girer; örnek öğretmen 1/4, 1.057k TL/yıl | Gayriresmi hesaplayıcılar | Kullanıcı |
-| 10 | Maaş senaryoları | Reel %1 artış + %2 şok, ya da sabit | Guide: "a few documented scenarios" | Varsayım |
-| 11 | Skor | CRRA fayda, γ = 2, iskonto 0,97 | Guide: concave utility; Cocco, Gomes, Maenhout (2005) | Yayımlanmış + Varsayım |
-| 12 | Emeklilikte çekim oranı | Birikimin yılda %4'ü | Bengen (1994), kaynak kontrol edilecek | Varsayım |
-| 13 | Harcama ihtiyacı | Kullanıcı girer. Örnek: maaşın %85,7'si (906k TL), TÜİK eşdeğer fert ölçeğiyle bölünür: yetişkinler 647k, çocuk başı 129k TL | TÜİK 2025 hanehalkı tasarruf oranı %14,3; eşdeğer fert ölçeği (1 / 0,5 / 0,3) | Kullanıcı |
-| 14 | İhtiyaç koruması | Kural maaşın %X'ini biriktirir, ama o yılki harcamayı ihtiyacın altına düşürmez | Şartname kural ailesini bize bırakıyor | Varsayım (yöntem) |
+| # | Konu | Karar | Kaynak / gerekçe | Tür | Durum |
+|---|---|---|---|---|---|
+| 1 | Risksiz varlık | Devlet tahvili (DİBS), reel getiri %2 | TÜİK, son 12 ay DİBS reel +%3,62. %2 temkinli değer | Yayımlanmış + Varsayım | ✅ Uygulandı (PR #9) |
+| 2 | Riskli varlık | BIST 100 fonu, reel ortalama %4, oynaklık %24 | Oynaklık: Taşkıran (2026), aylık s.s. %6,84 × √12. %4 ortalama varsayım | Yayımlanmış + Varsayım | Kodda (ilk sürümden beri) |
+| 3 | Yaşa göre risk | Hisse payı = (100 − yaş)% | Bogle "yaşın kadar tahvil"; Vanguard hedef tarihli fonlar benzer yol | Yayımlanmış | Kodda (ilk sürümden beri) |
+| 4 | Kural karşılaştırmasında tasarruf oranı | Tüm kurallarda aynı (%10) | Guide: "common random draws". Yalnız hisse payının etkisi görülsün | Varsayım (yöntem) | ✅ Uygulandı (PR #9) |
+| 5 | Öneri kartındaki tasarruf oranı | Haneye göre küçük ızgara aramasıyla seçilir | Şartname: "bounded policy search" | Yayımlanmış (şartname) | ⏳ Sırada |
+| 6 | "Bu yıl ne yapmalısın" çıktısı | Bu yılki tasarruf (TL), riskli/risksiz dağılım (TL), emeklilikte beklenen birikim bandı | Guide: kural bugünkü yaş/gelir/servetle karar verir | Yayımlanmış (guide) | ⏳ Sırada |
+| 7 | Emeklilik geliri | min(%90, %2 × hizmet yılı) × %70 × kariyer ortalama maaşı | 5510 sayılı Kanun. **%70 bizim varsayımımız** (maaşın emekliliğe sayılan kısmı) | Yayımlanmış + Varsayım | Kodda (ilk sürümden beri) |
+| 8 | Emeklilik yaşı | Kullanıcı girer, örnekte 65 | SGK kuralları kontrol edilecek | Kullanıcı | Kodda (ilk sürümden beri) |
+| 9 | Maaş | Kullanıcı girer; örnek öğretmen 1/4, 1.057k TL/yıl | Gayriresmi hesaplayıcılar | Kullanıcı | Kodda (ilk sürümden beri) |
+| 10 | Maaş senaryoları | Reel %1 artış + %2 şok, ya da sabit | Guide: "a few documented scenarios" | Varsayım | Kodda (ilk sürümden beri) |
+| 11 | Skor | CRRA fayda, γ = 2, iskonto 0,97 | Guide: concave utility; Cocco, Gomes, Maenhout (2005) | Yayımlanmış + Varsayım | Kodda (PR #2, taslak) |
+| 12 | Emeklilikte çekim oranı | Birikimin yılda %4'ü | Bengen (1994), kaynak kontrol edilecek | Varsayım | Kodda (ilk sürümden beri) |
+| 13 | Harcama ihtiyacı | Kullanıcı girer. Örnek: maaşın %85,7'si (906k TL), TÜİK eşdeğer fert ölçeğiyle bölünür: yetişkinler 647k, çocuk başı 129k TL | TÜİK 2025 hanehalkı tasarruf oranı %14,3; eşdeğer fert ölçeği (1 / 0,5 / 0,3) | Kullanıcı | ✅ Uygulandı (PR #9) |
+| 14 | İhtiyaç koruması | Kural maaşın %X'ini biriktirir, ama o yılki harcamayı ihtiyacın altına düşürmez | Şartname kural ailesini bize bırakıyor | Varsayım (yöntem) | ✅ Uygulandı (PR #9) |
 
 **Kısa açıklamalar (sunumda sorulursa)**
 - **Enflasyon ayrıca modellenmiyor.** Model reel çalışıyor: tüm tutarlar Kasım 2026 TL'si, getiriler enflasyondan arındırılmış. "Emeklilikte 5,8M TL" bugünkü parayla 5,8M TL alım gücü demek. Bilinen sınır: tahvil getirisi sabit, enflasyon riski yok sayılıyor.
 - **Emekli aylığı örneği:** 23'te başlayıp 65'te emekli olan öğretmen 42 yıl × %2 = %84 bağlama oranı alır. 0,84 × 0,70 × 1.057k ≈ 622k TL/yıl (ayda ~52 bin TL), yani maaşın ~%59'u. Aradaki farkı birikim kapatmalı. %70 bir hedef değil, emekli aylığını hesaplamakta kullanılan çarpan.
 - **"Açık" (shortfall):** Kötü piyasa senaryosunda emeklilikte açık çıkması normal; ölçmek istediğimiz şey bu. Çocuklu yıllarda zorla yüksek tasarruf yüzünden çıkan açık ise kuralın hatası, karar 4 ve 14 bunu düzeltiyor.
-- **CRRA eşdeğer harcama:** Ham CRRA skoru kurallar arasında neredeyse aynı çıkıyor (~27,25). Bunun yerine "aynı memnuniyeti veren sabit yıllık harcama" (certainty-equivalent) gösteriliyor; daha kolay anlaşılıyor. Örnek (maaş artarsa): Steady saver 1.021k, Cautious 1.014k, Age-based 1.005k TL.
+- **CRRA eşdeğer harcama:** Ham CRRA skoru kurallar arasında neredeyse aynı çıkıyor (~27,25). Bunun yerine "aynı memnuniyeti veren sabit yıllık harcama" (certainty-equivalent) gösteriliyor; daha kolay anlaşılıyor. Örnek (maaş artarsa, PR #9 öncesi değerlerle): Steady saver 1.021k, Cautious 1.014k, Age-based 1.005k TL. Yeni değerlerle tekrar hesaplanmalı.
 
 **Hocaya sorulacaklar**
 - [ ] Risksiz varlık için %2 reel mi, son yılın DİBS değeri (%3,6) mı?
@@ -112,7 +112,16 @@ Projenin başından bugüne sırasıyla. Her adımda ne yapıldığı, neden yap
 
 **Adım 11: Bu not dosyası (29 Kasım, PR #7).** `docs/NOTLAR.md`, PR şablonu ve README bağlantısı eklendi. Bundan sonraki her değişiklik aşağıdaki Çalışma günlüğüne yazılacak.
 
-**Sıradaki adım:** model kararlarının koda işlenmesi ve öneri kartı (Bölüm 6). Birleşince buraya Adım 12 olarak eklenecek.
+**Adım 12: Model kararları koda işlendi (29 Kasım, PR #9).** Bekir karar tablosunu onayladı, 1, 4, 13 ve 14 numaralı kararlar uygulandı:
+- Risksiz varlık artık **devlet tahvili (DİBS)**, reel %2. Arayüz ve README etiketleri güncellendi.
+- Harcama ihtiyacı TÜİK'e dayanıyor: öğretmen ailesinde yetişkinler **647k + çocuk başı 129k TL** (eskiden 750k + 100k). İki memurlu ailede 1.361k + 272k (eskiden 1.300k + 150k).
+- Üç temel kuralın hepsi **%10** biriktiriyor (Age-based eskiden %15). Kurallar arasındaki tek fark artık hisse payı.
+- Yeni `Rule.protect_need` (**ihtiyaç koruması**, varsayılan açık): tasarruf, o yılki harcamayı ihtiyacın altına düşürmez. Planlayıcıdaki "bu yıl" önizlemesi de aynı korumayı uyguluyor.
+- 20 backend testi (ihtiyaç koruması için yeni el hesabı testi), frontend 9 test.
+
+**Sonuç (öğretmen ailesi, maaş artıyor):** açık veren yol oranı tüm kurallarda **%0** oldu (önce Steady %77, Age-based %100, Cautious %71). Emeklilikte kötü durum (%5'lik dilim) birikimi: **Cautious 4,4M, Age-based 3,3M, Steady 2,6M TL**. Yani hocanın önerdiği yaşa göre azalan risk artık Steady'den daha iyi çıkıyor.
+
+**Sıradaki adım:** `grid_search`'ü API'ye bağlamak ve "Bu yılki önerin" kartı (Bölüm 6, karar 5 ve 6). Birleşince buraya Adım 13 olarak eklenecek.
 
 ## 6. Sıradaki işler
 
@@ -154,6 +163,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 29.11.2026 — Bekir — Adım 12 ve karar durumları eklendi
+- **Ne değişti:** Bölüm 5'e Adım 12 (PR #9, model kararları ve yeni sonuçlar) eklendi. Bölüm 3 tablosuna "Durum" sütunu eklendi (1, 4, 13, 14 uygulandı; 5, 6 sırada). Bölüm 2'deki çözülen maddeler işaretlendi.
+- **Neden:** PR #9 birleşti, not dosyası güncel kalsın.
+- **Dosyalar:** `docs/NOTLAR.md`
+- **PR:** #10
+- **Açık kalan / dikkat:** Öneri kartı (karar 5, 6) bekliyor.
 
 ### 29.11.2026 — Bekir — Model kararları koda işlendi
 - **Ne değişti:**
