@@ -9,7 +9,9 @@ import {
   formatPct,
   formatYearlyMoney,
   householdsMatch,
+  monthlyToYearly,
   SourceKind,
+  yearlyToMonthly,
 } from "./format";
 import {
   BASE_RULE_META,
@@ -140,6 +142,13 @@ export function App() {
         ? Math.round(val)
         : val;
     setHousehold((prev) => ({ ...prev, [key]: next }));
+  }
+
+  // Pay fields are typed per month; the household state (and the API) stay yearly.
+  function updateMonthlyPay(key: "income" | "partner_income", raw: string) {
+    const parsed = Number(raw);
+    const monthly = Number.isFinite(parsed) ? parsed : 0;
+    setHousehold((prev) => ({ ...prev, [key]: monthlyToYearly(monthly) }));
   }
 
   function updateCustomRule<K extends keyof CustomRuleParams>(key: K, pctValue: number) {
@@ -481,7 +490,8 @@ export function App() {
           <p className="note">
             Synthetic households · Educational comparison of saving and investment rules, not
             personal financial advice. Calibrated to Türkiye in{" "}
-            <strong>thousands of TL per year (November 2026 real terms)</strong>.
+            <strong>thousands of TL per year (November 2026 real terms)</strong>; net pay is
+            entered per month.
           </p>
         </div>
         <div className="top-actions">
@@ -559,23 +569,23 @@ export function App() {
           <input
             type="number"
             min={0}
-            step={10}
-            value={household.income}
-            onChange={(e) => updateHouseholdField("income", e.target.value)}
-            style={{ width: "5.2ch" }}
-            aria-label="Own net pay, thousand lira per year"
+            step={1}
+            value={yearlyToMonthly(household.income)}
+            onChange={(e) => updateMonthlyPay("income", e.target.value)}
+            style={{ width: "4.6ch" }}
+            aria-label="Own net pay, thousand lira per month"
           />
-          <span className="unit">k</span>/yr and my partner earns{" "}
+          <span className="unit">k</span>/month and my partner earns{" "}
           <input
             type="number"
             min={0}
-            step={50}
-            value={household.partner_income}
-            onChange={(e) => updateHouseholdField("partner_income", e.target.value)}
+            step={1}
+            value={yearlyToMonthly(household.partner_income)}
+            onChange={(e) => updateMonthlyPay("partner_income", e.target.value)}
             style={{ width: "4.6ch" }}
-            aria-label="Partner net pay, thousand lira per year"
+            aria-label="Partner net pay, thousand lira per month"
           />
-          <span className="unit">k</span>. We have{" "}
+          <span className="unit">k</span>/month. We have{" "}
           <input
             type="number"
             min={0}

@@ -16,6 +16,19 @@ export function formatMoney(v: number): string {
   return `${Math.round(v)}k TL`;
 }
 
+/** Pay is entered per month in the UI; the simulator works in yearly thousand TL. */
+export function yearlyToMonthly(yearly: number): number {
+  return Math.round((yearly / 12) * 10) / 10;
+}
+
+export function monthlyToYearly(monthly: number): number {
+  return monthly * 12;
+}
+
+export function formatMonthlyPay(yearly: number): string {
+  return `${yearlyToMonthly(yearly).toLocaleString("en-US")}k TL`;
+}
+
 export function formatYearlyMoney(v: number): string {
   return `${Math.round(v).toLocaleString("en-US")}k TL`;
 }
@@ -122,8 +135,8 @@ export function buildAssumptionRows(params: {
     },
     {
       parameter: "Own net pay",
-      value: formatMoney(h.income),
-      unit: "per year (real)",
+      value: formatMonthlyPay(h.income),
+      unit: `per month (real; ${formatMoney(h.income)} per year)`,
       source: isUnmodifiedPreset ? "published" : "user",
       basis: ownPayBasis,
       links: isUnmodifiedPreset
@@ -135,8 +148,8 @@ export function buildAssumptionRows(params: {
     },
     {
       parameter: "Partner net pay",
-      value: formatMoney(h.partner_income),
-      unit: "per year (real)",
+      value: formatMonthlyPay(h.partner_income),
+      unit: `per month (real; ${formatMoney(h.partner_income)} per year)`,
       source: isUnmodifiedPreset && h.partner_income > 0 ? "published" : "user",
       basis: partnerPayBasis,
     },
