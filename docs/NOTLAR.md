@@ -73,18 +73,46 @@ Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak),
 2. **Policy search:** Küçük bir aday kural ızgarası (tasarruf oranı, hisse payı veya glide path, çekim oranı). Her aday aynı 1.000 senaryoda çalışır, CRRA skoruyla puanlanır. En iyisi, görmediği yeni 1.000 senaryoda tekrar test edilir ("fresh paths").
 3. **Öneri kartı:** "Bu yıl X TL biriktir, Y TL harca. Birikimin Z TL'sini hisseye (BIST fonu), W TL'sini devlet tahviline koy. Böyle devam edersen emeklilikte birikimin muhtemelen A–B TL aralığında olur, açık verme ihtimalin %P." Yanında 3 temel kuralla karşılaştırma grafiği.
 
-## 5. Yapılanlar
+## 5. Adım adım ne yaptık
 
-| Tarih | Kim | Ne | Nerede |
-|---|---|---|---|
-| Ekim 2026 | Bekir | Simülatör, temel kurallar, API, testler; ikinci örnek hane | `lifecycle_sim/`, `api/`, `tests/` |
-| Kasım 2026 | Ömer | React + TypeScript + Plotly arayüzü, taslak CRRA skoru, `grid_search`, Docker ve CI | PR #2 |
-| 29 Kas 2026 | Bekir | Arayüzde maaş **aylık net** olarak giriliyor (API'ye yıllık gidiyor) | PR #4 |
-| 29 Kas 2026 | Bekir | Yeni planlayıcı tasarımı eklendi, artık varsayılan sayfa `/` | PR #5, PR #6 (`frontend/src/planner/`) |
-| 29 Kas 2026 | Bekir | Eski arayüz yalnızca `/#/classic` adresinden açılıyor (buton kaldırıldı) | PR #6 (`frontend/src/main.tsx`) |
-| 29 Kas 2026 | Bekir | Hocanın geri bildirimi değerlendirildi, model kararları tablosu hazırlandı ve onaylandı | [Model kararları](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4) |
-| 29 Kas 2026 | Bekir | Model kararları koda işlendi: devlet tahvili, TÜİK'e göre harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması | PR #9 |
-| 29 Kas 2026 | Bekir | Canva'da 3 sunum taslağı (akademik, koyu, sıcak/minimal); tasarım seçimi ertelendi | Canva |
+Projenin başından bugüne sırasıyla. Her adımda ne yapıldığı, neden yapıldığı ve nerede olduğu yazıyor.
+
+**Adım 0: İlk sunum (Ekim 2026).** Proje tanımı, gereksinimler ve zaman planı anlatıldı. Henüz kod yoktu. Hoca bu sunumu beğenmedi (bkz. Adım 7).
+
+**Adım 1: Türkiye'ye göre kalibrasyon (26 Kasım).** Modeli Türkiye verisine ve bir memur ailesine dayandırmaya karar verdik. Örnek hane: öğretmen 1/4, 35 yaşında, 23'ünde işe başlamış, 65'te emekli, eşi çalışmıyor, 2 çocuk. Maaş Temmuz 2026 neti + aile yardımı ≈ 1.057k TL/yıl. Emekli aylığı 5510'a göre, BIST 100 oynaklığı Taşkıran (2026)'dan. Tüm tutarlar reel (Kasım 2026 TL).
+
+**Adım 2: İlk çalışan sürüm (26 Kasım, Bekir, commit `21a30aa`).** Projenin temeli bu commit:
+- `lifecycle_sim/`: yıl yıl bütçe denklemiyle çalışan simülatör, 3 temel kural (Steady saver, Cautious, Age-based), sabit tohumla (seed) rastgele gelecekler, %95 aralıklı özet ölçüler
+- `api/`: FastAPI, `POST /simulate` tüm kuralları aynı gelecekler üzerinde çalıştırıyor
+- `web/index.html`: sonuçları API'den alıp çizen ilk arayüz
+- `tests/`: README'deki iki el hesabı örneği, değişmez kurallar, tekrarlanabilirlik, geleceği görmeme (no-lookahead) ve API testleri (12 test)
+- CI: GitHub Actions her push ve PR'da testleri çalıştırıyor
+
+**Adım 3: İkinci örnek hane (26 Kasım, Bekir, PR #1).** İki memurlu aile eklendi (memur 9/1 + hemşire 5/1, 1 çocuk). `GET /households` örnek haneleri listeliyor, arayüzde iki hane arasında geçiş butonu var. Ömer review edip birleştirdi (28 Kasım).
+
+**Adım 4: React arayüzü ve skor (27 Kasım, Ömer, PR #2).**
+- `frontend/`: React + TypeScript + Plotly arayüzü (`App.tsx`, kural karşılaştırma grafiği, format yardımcıları ve testleri)
+- `lifecycle_sim/score.py`: taslak CRRA skoru (γ = 2, iskonto 0,97) ve küçük ızgara araması `grid_search`
+- `tests/test_score_and_grid.py`, Dockerfile, docker-compose, CI'a frontend build adımı
+- Bekir birleştirdi (28 Kasım).
+
+**Adım 5: Demo hazırlık kontrolü (28 Kasım).** `main` baştan sona test edildi: 19 backend testi, frontend typecheck + 7 test + build geçti, uygulama uçtan uca çalışıyor. İki şey fark edildi: `frontend/dist` git'e girmediği için önce `npm run build` yapılmazsa `/` eski arayüzü açıyor, ve ham CRRA skoru tüm kurallarda ~27,25 çıkıyor (bu yüzden sunumda CRRA eşdeğer harcama gösteriliyor). README düzeltmesi PR #3'te, **hâlâ açık (taslak)**.
+
+**Adım 6: Aylık maaş girişi (29 Kasım, PR #4).** Arayüzde maaş artık **aylık net** olarak giriliyor (insanlar maaşını aylık bilir). API'ye yine yıllık gidiyor (`monthlyToYearly` = ×12, `frontend/src/format.ts`).
+
+**Adım 7: Hocanın geri bildirimi (29 Kasım).** Hoca Türkiye'ye göre temel bir simülasyon, maaştan emekliliğe birikim grafiği, riskli/risksiz (devlet tahvili) ayrımı, yaşla azalan risk ve "bu yıl ne yapmalısın" önerisi istedi (ayrıntı: Bölüm 1). Mevcut projeyle karşılaştırıldı (Bölüm 2).
+
+**Adım 8: Model kararları tablosu (29 Kasım).** Her parametre ve kural için "karar, kaynak, gerekçe" tablosu hazırlandı: [Model kararları](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4). Önce 13 karar vardı; sonra harcama ihtiyacı TÜİK verisine bağlandı (%85,7, eşdeğer fert ölçeği) ve 14. karar "ihtiyaç koruması" eklendi. Özet Bölüm 3'te. **Bekir'in onayını bekliyor, koda işlenmedi.**
+
+**Adım 9: Canva sunum taslakları (29 Kasım).** Aynı içerikle 3 tasarım hazırlandı (akademik, koyu tema, sıcak/minimal). Tasarım seçimi ertelendi. Not: 1. taslağın "Live demo" slaytındaki rakamlar (540k, %2,1, %3,4) Canva'nın uydurması, değiştirilecek.
+
+**Adım 10: Yeni arayüz (29 Kasım, PR #5 ve #6).**
+- PR #5: ikinci bir planlayıcı tasarımı eklendi (`frontend/src/planner/PlannerPage.tsx`, `planner.css`)
+- PR #6: yeni tasarım varsayılan sayfa oldu (`/`). Eski arayüz yalnızca `/#/classic` adresinden açılıyor, "Classic" butonu kaldırıldı. Yönlendirme `frontend/src/main.tsx` içindeki küçük hash router'da.
+
+**Adım 11: Bu not dosyası (29 Kasım, PR #7).** `docs/NOTLAR.md`, PR şablonu ve README bağlantısı eklendi. Bundan sonraki her değişiklik aşağıdaki Çalışma günlüğüne yazılacak.
+
+**Sıradaki adım:** model kararlarının koda işlenmesi ve öneri kartı (Bölüm 6). Birleşince buraya Adım 12 olarak eklenecek.
 
 ## 6. Sıradaki işler
 
@@ -138,6 +166,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Dosyalar:** `lifecycle_sim/params.py`, `lifecycle_sim/rules.py`, `lifecycle_sim/simulator.py`, `tests/test_simulator.py`, `tests/test_score_and_grid.py`, `frontend/src/format.ts`, `frontend/src/types.ts`, `frontend/src/planner/PlannerPage.tsx`, `frontend/src/components/RuleComparisonChart.tsx`, `README.md`
 - **PR:** #9
 - **Açık kalan / dikkat:** Öneri kartı ve `grid_search`'ün API'ye bağlanması sırada. Canva sunumundaki sonuç rakamları eski.
+
+### 29.11.2026 — Bekir — Adım adım proje geçmişi eklendi
+- **Ne değişti:** Bölüm 5 "Yapılanlar" tablosu, başından bugüne kronolojik "Adım adım ne yaptık" anlatımıyla değiştirildi (Adım 0–11).
+- **Neden:** Ömer'in projenin hangi sırayla geliştiğini görmesi için.
+- **Dosyalar:** `docs/NOTLAR.md`
+- **PR:** #8
+- **Açık kalan / dikkat:** Model kararları PR'ı birleşince Adım 12 eklenecek. README düzeltmesi PR #3 hâlâ açık.
 
 ### 29.11.2026 — Bekir — Ortak not dosyası açıldı
 - **Ne değişti:** `docs/NOTLAR.md` eklendi: hocanın geri bildirimi, gap analizi, önerilen model kararları, yapılanlar, sıradaki işler. README'ye ve PR şablonuna bağlantı eklendi.
