@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { validateHousehold } from "./api";
-import { buildAssumptionRows, formatMoney, formatPct, formatYearlyMoney } from "./format";
+import {
+  buildAssumptionRows,
+  formatMoney,
+  formatPct,
+  formatYearlyMoney,
+  monthlyToYearly,
+  yearlyToMonthly,
+} from "./format";
 import { DEFAULT_HOUSEHOLD, ExampleHousehold, MarketParams } from "./types";
 
 const SAMPLE_MARKET: MarketParams = {
@@ -101,5 +108,15 @@ describe("dynamic assumption attribution", () => {
     const ownPayRow = rows.find((r) => r.parameter === "Own net pay");
     expect(ownPayRow?.source).toBe("user");
     expect(ownPayRow?.basis).toContain("Custom value");
+  });
+});
+
+describe("monthly pay conversion", () => {
+  it("shows the teacher's yearly pay as about 88k a month", () => {
+    expect(yearlyToMonthly(1057)).toBe(88.1);
+  });
+  it("turns a monthly entry back into a yearly amount for the API", () => {
+    expect(monthlyToYearly(88)).toBe(1056);
+    expect(monthlyToYearly(0)).toBe(0);
   });
 });
