@@ -70,6 +70,8 @@ def simulate(h: Household, rule: Rule, m: Market, pay: PayScenario, futures: Fut
             pay_sum = pay_sum + y
             pay_count += 1
             c = (1 - rule.saving_rate) * y
+            if rule.protect_need:   # save less in years when saving would cut spending below need
+                c = np.maximum(c, np.minimum(need[t], y))
         else:
             if pension is None:   # fixed at retirement from the career-average pay
                 pension = rate * pay_sum / max(1, pay_count)
