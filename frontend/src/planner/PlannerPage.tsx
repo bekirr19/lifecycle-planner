@@ -32,7 +32,7 @@ const INITIAL_CUSTOM_RULE: CustomRuleParams = {
 /** Base rule parameters, mirrored from lifecycle_sim/rules.py for the "this year" preview. */
 const BASE_RULE_PARAMS: Record<Exclude<RuleId, "custom">, { saving: number; equity: number | null }> = {
   steady: { saving: 0.1, equity: 0.6 },
-  age: { saving: 0.15, equity: null },
+  age: { saving: 0.1, equity: null },
   cautious: { saving: 0.1, equity: 0.2 },
 };
 
@@ -195,6 +195,13 @@ export function PlannerPage() {
     }
     if (result?.equity_weight && result.equity_weight.length > 0) {
       equity = result.equity_weight[0];
+    }
+    // Need protection (lifecycle_sim/rules.py): never save so much that this year's
+    // spending falls below this year's need.
+    const yearlyPay = household.income + household.partner_income;
+    const needNow = household.spending_need + household.children * household.need_per_child;
+    if (yearlyPay > 0) {
+      saving = Math.min(saving, Math.max(0, 1 - needNow / yearlyPay));
     }
     return { saving, equity, monthlySave: saving * monthlyPay };
   }, [rule, customRule, household, result]);
@@ -599,7 +606,7 @@ export function PlannerPage() {
                       <i className="np-sw np-sw-stock" /> Stocks (BIST) {Math.round(thisYear.equity * 100)}%
                     </span>
                     <span>
-                      <i className="np-sw np-sw-bond" /> Safe (deposits/bonds) {Math.round((1 - thisYear.equity) * 100)}%
+                      <i className="np-sw np-sw-bond" /> Safe (government bonds) {Math.round((1 - thisYear.equity) * 100)}%
                     </span>
                   </div>
                 </div>
@@ -664,7 +671,7 @@ export function PlannerPage() {
 
           <p className="np-footnote">
             Educational tool, not personal financial advice. Real returns: stocks ~4%, safe
-            assets (deposits/bonds) ~2% a year; pension per SGK 5510 rules. Synthetic example households.
+            assets (government bonds) ~2% a year; pension per SGK 5510 rules. Synthetic example households.
           </p>
         </section>
       </main>

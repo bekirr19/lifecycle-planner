@@ -2,7 +2,7 @@
 
 Bu dosya Bekir ile Ömer'in ortak defteri. Neler konuşuldu, hangi kararlar alındı, kim neyi değiştirdi, hepsi burada. Kodda bir değişiklik yapan herkes, PR'ını açmadan önce en alttaki **Çalışma günlüğü** bölümüne bir kayıt ekler (şablon aşağıda).
 
-Son güncelleme: 29 Kasım 2026 (Bekir)
+Son güncelleme: 29 Kasım 2026 (Bekir, model kararları uygulandı)
 
 ---
 
@@ -30,9 +30,9 @@ Hoca önceki sunumu beğenmedi. İstediği şey şu:
 2. **"Bu yıl ne yapmalısın?" öneri kartı yok.** En büyük eksik bu. Hesap büyük ölçüde var, `grid_search` API'ye bağlanmadı ve kart arayüzde yok.
 3. Age-based kuralı şu an kötü görünüyor. Sebebi glide path değil: kural %15 biriktiriyor, öğretmen ailesi çocuklu yıllarda ihtiyacının altına düşüyor. Çözüm: karşılaştırmada eşit tasarruf oranı (karar 4) ve ihtiyaç koruması (karar 14).
 
-## 3. Model kararları (ÖNERİ, henüz uygulanmadı)
+## 3. Model kararları
 
-> **Durum: Bekir'in onayını bekliyor.** Aşağıdaki kararlar koda henüz işlenmedi. Onaylanmadan bu değerlere göre kod değiştirmeyin. Tam tablo, kaynak linkleriyle: [Model kararları: karar, kaynak, gerekçe](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4)
+> **Durum: 29 Kasım'da Bekir onayladı.** 1, 4, 13 ve 14 numaralı kararlar koda işlendi (PR #8). 5 ve 6 (arama + öneri kartı) sırada. Hocaya sorulacaklar hâlâ açık. Tam tablo, kaynak linkleriyle: [Model kararları: karar, kaynak, gerekçe](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4)
 
 Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak), **Varsayım** (bizim seçimimiz, hocaya sorulacak).
 
@@ -82,15 +82,16 @@ Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak),
 | 29 Kas 2026 | Bekir | Arayüzde maaş **aylık net** olarak giriliyor (API'ye yıllık gidiyor) | PR #4 |
 | 29 Kas 2026 | Bekir | Yeni planlayıcı tasarımı eklendi, artık varsayılan sayfa `/` | PR #5, PR #6 (`frontend/src/planner/`) |
 | 29 Kas 2026 | Bekir | Eski arayüz yalnızca `/#/classic` adresinden açılıyor (buton kaldırıldı) | PR #6 (`frontend/src/main.tsx`) |
-| 29 Kas 2026 | Bekir | Hocanın geri bildirimi değerlendirildi, model kararları tablosu hazırlandı (onay bekliyor) | [Model kararları](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4) |
+| 29 Kas 2026 | Bekir | Hocanın geri bildirimi değerlendirildi, model kararları tablosu hazırlandı ve onaylandı | [Model kararları](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4) |
+| 29 Kas 2026 | Bekir | Model kararları koda işlendi: devlet tahvili, TÜİK'e göre harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması | PR #8 |
 | 29 Kas 2026 | Bekir | Canva'da 3 sunum taslağı (akademik, koyu, sıcak/minimal); tasarım seçimi ertelendi | Canva |
 
 ## 6. Sıradaki işler
 
-- [ ] Model kararlarını onayla, sonra kodu güncelle (risksiz = devlet tahvili, TÜİK harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması) — Bekir
+- [x] Model kararlarını onayla, sonra kodu güncelle (risksiz = devlet tahvili, TÜİK harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması) — Bekir (PR #8)
 - [ ] `grid_search`'ü API'ye bağla (ör. `POST /recommend`) — Bekir / Ömer
 - [ ] Arayüze "Bu yılki önerin" kartı — Ömer
-- [ ] Canva tasarımını seç, 1. taslaktaki uydurma rakamları (540k, %2,1, %3,4) gerçek sonuçlarla değiştir — Bekir
+- [ ] Canva tasarımını seç, 1. taslaktaki uydurma rakamları (540k, %2,1, %3,4) gerçek sonuçlarla değiştir; sonuç slaytlarını PR #8'in yeni rakamlarıyla güncelle — Bekir
 - [ ] Bundan sonraki PR'ları birbirimize review ettirelim (hoca review edilmiş PR görmek istiyor)
 
 **Önerilen slayt yapısı (2 Aralık)**
@@ -125,6 +126,18 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 29.11.2026 — Bekir — Model kararları koda işlendi
+- **Ne değişti:**
+    - Risksiz varlık artık "devlet tahvili (DİBS)", reel %2 (kaynak TÜİK, son 12 ay +%3,62). Arayüz ve README etiketleri güncellendi.
+    - Harcama ihtiyacı TÜİK 2025 hanehalkı tasarruf oranına (%14,3) göre: öğretmen ailesi 647k + çocuk başı 129k (eskiden 750k + 100k), iki memurlu aile 1.361k + 272k (eskiden 1.300k + 150k).
+    - Üç temel kuralın hepsi %10 biriktiriyor (Age-based eskiden %15).
+    - Yeni kural seçeneği `protect_need` (varsayılan açık): çalışırken tasarruf, o yılki harcamayı ihtiyacın altına düşürmez. Yeni el hesabı testi eklendi.
+- **Neden:** Hocanın geri bildirimi ve onaylanan model kararları 1, 4, 13, 14.
+- **Sonuç (öğretmen ailesi, maaş artar):** açık veren yol oranı Steady %77 → %0, Age-based %100 → %0, Cautious %71 → %0. Age-based artık kötü durumda (%5) Steady'den iyi (3,3M ve 2,6M TL). CRRA eşdeğer harcama: Steady 1.021k, Age-based 1.018k, Cautious 1.014k TL.
+- **Dosyalar:** `lifecycle_sim/params.py`, `lifecycle_sim/rules.py`, `lifecycle_sim/simulator.py`, `tests/test_simulator.py`, `tests/test_score_and_grid.py`, `frontend/src/format.ts`, `frontend/src/types.ts`, `frontend/src/planner/PlannerPage.tsx`, `frontend/src/components/RuleComparisonChart.tsx`, `README.md`
+- **PR:** #8
+- **Açık kalan / dikkat:** Öneri kartı ve `grid_search`'ün API'ye bağlanması sırada. Canva sunumundaki sonuç rakamları eski.
 
 ### 29.11.2026 — Bekir — Ortak not dosyası açıldı
 - **Ne değişti:** `docs/NOTLAR.md` eklendi: hocanın geri bildirimi, gap analizi, önerilen model kararları, yapılanlar, sıradaki işler. README'ye ve PR şablonuna bağlantı eklendi.

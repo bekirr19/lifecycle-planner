@@ -115,7 +115,8 @@ def test_zero_consumption_uses_floor_and_bequest_weight_adds_terminal_term():
     m = Market(end_age=61, safe_return=0.0)
     # Year 0: save 100% -> C0 = 0, W1 = 100.
     # Year 1: pension = 1*0.02*0.70*100 = 1.4, withdraw 0% -> C1 = 1.4, W2 = 100.
-    rule = Rule("all-save", saving_rate=1.0, equity_share=0.0, withdrawal_rate=0.0)
+    # protect_need is off so the rule really spends nothing in year 0.
+    rule = Rule("all-save", saving_rate=1.0, equity_share=0.0, withdrawal_rate=0.0, protect_need=False)
     res = simulate(h, rule, m, PAY_FLAT, fixed_futures([0.0, 0.0]))
 
     cfg_no_bequest = ScoreConfig(gamma=1.0, beta=0.95, c_floor=1.0, bequest_weight=0.0)

@@ -113,3 +113,19 @@ def test_every_example_household_respects_the_budget():
             r = simulate(h, rule, m, PAY_GROWS, fut)
             assert (r.consumption <= r.wealth[:, :-1] + r.income + 1e-9).all()
             assert (r.wealth >= -1e-9).all()
+
+
+def test_need_protection_saves_less_when_saving_would_cut_below_need():
+    """Hand check. Pay 100, need 95, save 10%: the rule asks for 90, but need protection
+    keeps spending at 95 and saves 5. With protection off, spending is 90 (a shortfall)."""
+    h = Household(age=40, service_start_age=40, retire_age=42, income=100.0, partner_income=0.0,
+                  wealth=0.0, spending_need=95.0, need_per_child=0.0, children=0)
+    m = Market(end_age=40, safe_return=0.0)
+    fut = fixed_futures([0.0])
+    on = simulate(h, Rule("on", 0.10, 0.0, 0.04), m, PAY_FLAT, fut)
+    off = simulate(h, Rule("off", 0.10, 0.0, 0.04, protect_need=False), m, PAY_FLAT, fut)
+    assert on.consumption[0, 0] == pytest.approx(95.0)
+    assert on.wealth[0, 1] == pytest.approx(5.0)
+    assert not on.shortfall[0, 0]
+    assert off.consumption[0, 0] == pytest.approx(90.0)
+    assert off.shortfall[0, 0]

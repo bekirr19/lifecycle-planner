@@ -138,7 +138,7 @@ export const BASE_RULE_META: Record<RuleId, RuleMeta> = {
   age: {
     id: "age",
     name: "Age-based",
-    desc: "Save 15%, hold (100 − age)% in stocks, withdraw 4% a year.",
+    desc: "Save 10%, hold (100 − age)% in stocks, withdraw 4% a year.",
     color: "#2F6FDB",
   },
   cautious: {

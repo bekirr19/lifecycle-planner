@@ -167,8 +167,9 @@ export function buildAssumptionRows(params: {
       value: formatMoney(h.spending_need),
       unit: "per year (real)",
       source: isUnmodifiedPreset ? "review" : "user",
-      basis:
-        "Target used to measure shortfall — not a guaranteed floor (borrowing is prohibited).",
+      basis: isUnmodifiedPreset
+        ? "Example: 85.7% of pay (TÜİK 2025 household saving rate 14.3%), split with the TÜİK equivalence scale (adult 1, spouse 0.5, child 0.3). Target used to measure shortfall, not a guaranteed floor."
+        : "Target used to measure shortfall — not a guaranteed floor (borrowing is prohibited).",
     },
     {
       parameter: "Extra need per child",
@@ -212,16 +213,16 @@ export function buildAssumptionRows(params: {
       ],
     },
     {
-      parameter: "Low-risk asset (deposit) real return",
+      parameter: "Low-risk asset (government bonds, DİBS) real return",
       value: formatPct(mk.safe_return),
       unit: "per year, fixed",
       source: "review",
       basis:
-        "Middle real-return assumption. TÜİK 2025 real deposit return was +6.25% (earlier years negative). No inflation risk modelled.",
+        "Cautious real-return assumption. TÜİK: DİBS real return +3.62% in the 12 months to June 2026 (earlier years negative). No inflation risk modelled.",
       links: [
         {
-          label: "TÜİK 2025 (CNBC-e)",
-          href: "https://www.cnbce.com/piyasalar/tuik-acikladi-2025te-hangi-yatirim-araci-ne-kazandirdi-borsa-dolar-euro-altin-reel-getiri-ne-kadar-h22664",
+          label: "TÜİK, June 2026 (BloombergHT)",
+          href: "https://www.bloomberght.com/haziran-da-en-yuksek-reel-getiri-dibs-te-oldu-3782279",
         },
       ],
     },

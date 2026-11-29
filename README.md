@@ -69,13 +69,16 @@ Pension: 32 years × 2% = 64%, times 70% = 44.8% of average pay 100 = 44.8. Year
 |---|---|---|
 | Stock fund (BIST 100) real return | 4% mean | Assumption. TÜİK: −13.5% real in 2025 |
 | Stock fund volatility | 24% | Monthly s.d. 6.84% for 2018–2025 (Taşkıran 2026, Borsa Istanbul Review) × √12 |
-| Deposit real return | 2% | Assumption. TÜİK 2025: +6.25%, but earlier years were negative |
+| Government bond (DİBS) real return | 2% | Cautious assumption. TÜİK: DİBS +3.62% real in the 12 months to June 2026; earlier years were negative |
 | Pension accrual | 2% per year, max 90% | Law 5510 (memurlar.net) |
 | Share of pay counted toward pension | 70% | Assumption |
 | Retirement age | 65 | Assumption, to check against SGK rules |
 | Pay | 1,057k TL/year | Teacher 1/4, July 2026 net pay plus family allowance (unofficial calculators) |
 | Real pay growth / pay shock | 1% / 2% | Assumption ("Pay grows" scenario). Both 0 in "Pay stays the same" |
-| Spending need, savings, child costs | 750k, 300k, 100k per child for 15 years | Example values |
+| Spending need | 85.7% of pay, split by the TÜİK equivalence scale (adult 1, spouse 0.5, child 0.3) | TÜİK 2025 household saving rate 14.3% (Kurumsal Sektör Hesapları) |
+| Savings, child-cost years | 300k, 15 years | Example values |
+| Need protection | While working, a rule never saves so much that spending falls below that year's need | Our rule-family choice |
+| Saving rate of the three baselines | 10% for all | Same rate, so only the stock share differs |
 
 ### Example households
 
@@ -84,7 +87,7 @@ Pension: 32 years × 2% = 64%, times 70% = 44.8% of average pay 100 = 44.8. Year
 | Who | Teacher 1/4, spouse not working, 2 children (4 and 10) | Memur 9/1 and nurse 5/1, both working, 1 child (2) |
 | Age / started work / retires | 35 / 23 / 65 | 30 / 23 / 65 |
 | Net pay, thousand TL a year | 1,057 (83,290 + 4,763 family allowance, ×12) | 886 (73,070 + 788 child allowance, ×12) and 1,019 (84,880 ×12) |
-| Savings / spending need / per child | 300 / 750 / 100 | 150 / 1,300 / 150 |
+| Savings / spending need / per child | 300 / 647 / 129 | 150 / 1,361 / 272 |
 
 Pay figures are July 2026 net amounts from unofficial calculators (gulsun.av.tr, ayboga.av.tr). Savings and spending needs are example values. The dual-earner pension uses one service history for the whole household, which is a simplification.
 
@@ -92,7 +95,7 @@ Pay figures are July 2026 net amounts from unofficial calculators (gulsun.av.tr,
 
 - Both children's costs end at the same time.
 - There is no minimum pension.
-- The deposit return is fixed and carries no inflation risk.
+- The government bond return is fixed and carries no inflation risk.
 - There is no score function or rule search yet; those are in the final scope.
 
 ## AI assistance

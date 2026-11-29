@@ -177,7 +177,7 @@ export function RuleComparisonChart({
       shortfall:
         "Percentage of simulated futures in which each rule spends less than the household target at every age.",
       allocation:
-        "Share of invested wealth held in the equity fund (BIST 100) by age. The remainder is held in the low-risk deposit asset.",
+        "Share of invested wealth held in the equity fund (BIST 100) by age. The remainder is held in the low-risk asset (government bonds).",
     };
 
     const plotLayout: PlotlyLayout = {
