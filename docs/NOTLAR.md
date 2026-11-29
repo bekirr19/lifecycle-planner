@@ -32,7 +32,7 @@ Hoca önceki sunumu beğenmedi. İstediği şey şu:
 
 ## 3. Model kararları
 
-> **Durum: 29 Kasım'da Bekir onayladı.** 1, 4, 13 ve 14 numaralı kararlar koda işlendi (PR #8). 5 ve 6 (arama + öneri kartı) sırada. Hocaya sorulacaklar hâlâ açık. Tam tablo, kaynak linkleriyle: [Model kararları: karar, kaynak, gerekçe](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4)
+> **Durum: 29 Kasım'da Bekir onayladı.** 1, 4, 13 ve 14 numaralı kararlar koda işlendi (PR #9). 5 ve 6 (arama + öneri kartı) sırada. Hocaya sorulacaklar hâlâ açık. Tam tablo, kaynak linkleriyle: [Model kararları: karar, kaynak, gerekçe](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4)
 
 Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak), **Varsayım** (bizim seçimimiz, hocaya sorulacak).
 
@@ -83,15 +83,15 @@ Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak),
 | 29 Kas 2026 | Bekir | Yeni planlayıcı tasarımı eklendi, artık varsayılan sayfa `/` | PR #5, PR #6 (`frontend/src/planner/`) |
 | 29 Kas 2026 | Bekir | Eski arayüz yalnızca `/#/classic` adresinden açılıyor (buton kaldırıldı) | PR #6 (`frontend/src/main.tsx`) |
 | 29 Kas 2026 | Bekir | Hocanın geri bildirimi değerlendirildi, model kararları tablosu hazırlandı ve onaylandı | [Model kararları](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4) |
-| 29 Kas 2026 | Bekir | Model kararları koda işlendi: devlet tahvili, TÜİK'e göre harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması | PR #8 |
+| 29 Kas 2026 | Bekir | Model kararları koda işlendi: devlet tahvili, TÜİK'e göre harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması | PR #9 |
 | 29 Kas 2026 | Bekir | Canva'da 3 sunum taslağı (akademik, koyu, sıcak/minimal); tasarım seçimi ertelendi | Canva |
 
 ## 6. Sıradaki işler
 
-- [x] Model kararlarını onayla, sonra kodu güncelle (risksiz = devlet tahvili, TÜİK harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması) — Bekir (PR #8)
+- [x] Model kararlarını onayla, sonra kodu güncelle (risksiz = devlet tahvili, TÜİK harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması) — Bekir (PR #9)
 - [ ] `grid_search`'ü API'ye bağla (ör. `POST /recommend`) — Bekir / Ömer
 - [ ] Arayüze "Bu yılki önerin" kartı — Ömer
-- [ ] Canva tasarımını seç, 1. taslaktaki uydurma rakamları (540k, %2,1, %3,4) gerçek sonuçlarla değiştir; sonuç slaytlarını PR #8'in yeni rakamlarıyla güncelle — Bekir
+- [ ] Canva tasarımını seç, 1. taslaktaki uydurma rakamları (540k, %2,1, %3,4) gerçek sonuçlarla değiştir; sonuç slaytlarını PR #9'in yeni rakamlarıyla güncelle — Bekir
 - [ ] Bundan sonraki PR'ları birbirimize review ettirelim (hoca review edilmiş PR görmek istiyor)
 
 **Önerilen slayt yapısı (2 Aralık)**
@@ -136,7 +136,7 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Neden:** Hocanın geri bildirimi ve onaylanan model kararları 1, 4, 13, 14.
 - **Sonuç (öğretmen ailesi, maaş artar):** açık veren yol oranı Steady %77 → %0, Age-based %100 → %0, Cautious %71 → %0. Age-based artık kötü durumda (%5) Steady'den iyi (3,3M ve 2,6M TL). CRRA eşdeğer harcama: Steady 1.021k, Age-based 1.018k, Cautious 1.014k TL.
 - **Dosyalar:** `lifecycle_sim/params.py`, `lifecycle_sim/rules.py`, `lifecycle_sim/simulator.py`, `tests/test_simulator.py`, `tests/test_score_and_grid.py`, `frontend/src/format.ts`, `frontend/src/types.ts`, `frontend/src/planner/PlannerPage.tsx`, `frontend/src/components/RuleComparisonChart.tsx`, `README.md`
-- **PR:** #8
+- **PR:** #9
 - **Açık kalan / dikkat:** Öneri kartı ve `grid_search`'ün API'ye bağlanması sırada. Canva sunumundaki sonuç rakamları eski.
 
 ### 29.11.2026 — Bekir — Ortak not dosyası açıldı
