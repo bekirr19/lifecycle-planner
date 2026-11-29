@@ -495,6 +495,9 @@ export function App() {
           </p>
         </div>
         <div className="top-actions">
+          <a className="action-link" href="#/new">
+            New design
+          </a>
           <a className="action-link" href="/docs" target="_blank" rel="noreferrer">
             OpenAPI /docs
           </a>
