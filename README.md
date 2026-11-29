@@ -4,6 +4,8 @@ Yearly household simulator for the CSE 495/496 Project 3 demo. It compares simpl
 
 All amounts are in **thousands of TL per year, in November 2026 money (real terms)**.
 
+> **Team notes:** [docs/NOTLAR.md](docs/NOTLAR.md) (Turkish) holds the advisor feedback, proposed model decisions, what has been done, next steps and a shared work log. Add an entry there with every change.
+
 ## Running it
 
 ```bash
