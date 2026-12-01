@@ -173,6 +173,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
 
+### 01.12.2026 — Ömer — Sunum kanıt ekran görüntüleri ve Slayt 8–10 güncellendi
+- **Ne değişti:** Eski/imleçli uygulama ekran görüntüsü (`image5.jpg`) güncel `/#/classic` öneri kartı ve grafiğini tam gösteren temiz ekran görüntüsüyle (`11-app-this-year-plan.jpg`) değiştirildi. Slayt 8 sağ alt panele FastAPI OpenAPI (`/docs`) ve 40 otomatik test (`29 pytest + 11 vitest`) + Docker doğrulama görüntüsü (`12-tests-and-openapi.jpg`) eklendi; PR/CI sayıları güncellendi (`15 PR / 14 merged`, `54 CI run`). Slayt 10'daki "new random futures" maddesi fresh-path zaten çalıştığı için "more households and market scenarios" olarak düzeltildi. Yalnızca Ömer'in Slayt 8, 9, 10 konuşma notları güncellendi (Bekir'in slayt ve notlarına dokunulmadı).
+- **Neden:** Hocanın ara sunumda uçtan uca çalışan sistem ve somut DevOps/implementasyon kanıtları isteyen e-postası; eski SS'teki "spouse"/imleç ve nottaki olmayan "Click Run" düzeltmesi.
+- **Dosyalar:** `docs/presentation/Lifecycle_Intermediate_Demo_GTU.pptx`, `docs/presentation/speaker-notes.md`, `docs/presentation/screenshots/11-app-this-year-plan.jpg`, `docs/presentation/screenshots/12-tests-and-openapi.jpg`, `docs/NOTLAR.md`
+- **PR:** (açılacak)
+- **Açık kalan / dikkat:** Demo sabahı önce `cd frontend && npm run build`, sonra `uvicorn api.main:app --reload` çalıştırıp `http://127.0.0.1:8000/#/classic` adresini açın.
+
 ### 01.12.2026 — Bekir — "Spouse" yerine "partner"
 - **Ne değişti:** Arayüzde görünen "spouse" metinleri "partner" oldu (öğretmen ailesi açıklaması, harcama ihtiyacı varsayım satırı). API alan adları ve kod yorumları aynı.
 - **Neden:** Bekir'in isteği, arayüzde tek terim.
