@@ -256,3 +256,18 @@ export function buildAssumptionRows(params: {
 
   return rows;
 }
+
+/** A glide path as the user reads it, e.g. "(120 − age)%". */
+export function formatGlide(glideStart: number): string {
+  return `(${glideStart} − age)%`;
+}
+
+/** Thousand TL per year to a rounded monthly figure, e.g. 52.85 -> "4.4k TL". */
+export function formatPerMonth(yearly: number): string {
+  const monthly = yearly / 12;
+  const decimals = Math.abs(monthly) < 100 ? 1 : 0;
+  return `${monthly.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}k TL`;
+}

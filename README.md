@@ -19,6 +19,7 @@ Once the API is running:
 - **Interface:** http://127.0.0.1:8000. The page sends every change to the Python simulator and draws what comes back.
 - **API documentation (OpenAPI):** http://127.0.0.1:8000/docs
 - **Example households:** `GET /households`
+- **This year's plan:** `POST /recommend` takes the household, pay scenario, seed and number of paths. It tries 35 glide-path rules (save 0–30% of pay, stock share (80…120 − age)%, withdraw 4% after retiring) on the same futures, keeps those that fall below need in at most 5% of futures, picks the highest CRRA score, and re-tests it and the three baselines on fresh futures. It returns this year's saving, spending, stock-fund and bond amounts, the retirement savings range and the comparison. The classic interface (`/#/classic`) shows it as the "Your plan for this year" card.
 - **Endpoint:** `POST /simulate` takes the household, your own rule, the pay scenario (`grow`/`flat`), the seed and the number of paths. It returns percentile bands, median spending, need, shortfall share by age and summary measures for all four rules.
 
 ## Files
@@ -30,7 +31,8 @@ Once the API is running:
 | `lifecycle_sim/futures.py` | Random futures from a fixed seed, plus fixed futures for hand-checked examples |
 | `lifecycle_sim/simulator.py` | The budget equation run year by year, and the summary measures |
 | `tests/test_simulator.py` | Hand-checked examples and the rules that must always hold |
-| `api/main.py` | FastAPI service: `POST /simulate`, `GET /health`, and the interface at `/` |
+| `api/main.py` | FastAPI service: `POST /simulate`, `POST /recommend`, `GET /health`, and the interface at `/` |
+| `lifecycle_sim/recommend.py` | Rule search for this household and this year's plan (model decisions 5 and 6) |
 | `web/index.html` | Interface. Gets all of its calculations from the API (the React version will be built from this) |
 | `tests/test_api.py` | API tests: response shape, repeatability, bad inputs, interface served |
 | `.github/workflows/tests.yml` | CI: runs the tests on every push and pull request |

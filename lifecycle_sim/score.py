@@ -120,6 +120,8 @@ class GridCandidate:
     score: float
     ci_low: float
     ci_high: float
+    certainty_equivalent: float = float("nan")  # thousand TL/year
+    share_paths_short: float = 0.0              # share of paths below need at least once
 
 
 @dataclass(frozen=True)
@@ -139,30 +141,41 @@ def grid_search(
     equity_shares: Iterable[Optional[float]],
     withdrawal_rates: Iterable[float],
     cfg: ScoreConfig = DEFAULT_SCORE_CONFIG,
+    glide_starts: Iterable[int] = (100,),
 ) -> GridSearchResult:
     """Exhaustive small-grid search over (saving_rate, equity_share, withdrawal_rate).
 
+    An equity_share of None means a glide path; it is tried once for each value in
+    glide_starts (stock share = (glide_start - age)%).
     Every candidate is evaluated on the exact same Futures (common random numbers).
     """
     t0 = time.perf_counter()
     s_list = list(saving_rates)
-    e_list = list(equity_shares)
+    e_list: list[tuple[Optional[float], int]] = []
+    for e in equity_shares:
+        if e is None:
+            e_list.extend((None, int(g)) for g in glide_starts)
+        else:
+            e_list.append((e, 100))
     w_list = list(withdrawal_rates)
     if not s_list or not e_list or not w_list:
         raise ValueError("Each grid axis must contain at least one value")
 
     candidates: list[GridCandidate] = []
-    for s, e, wr in product(s_list, e_list, w_list):
-        label = (
-            f"s={s:.0%}, e=glide, wr={wr:.1%}"
-            if e is None
-            else f"s={s:.0%}, e={e:.0%}, wr={wr:.1%}"
-        )
-        rule = Rule(name=label, saving_rate=float(s), equity_share=e, withdrawal_rate=float(wr))
+    for s, (e, g), wr in product(s_list, e_list, w_list):
+        if e is None:
+            glide = "glide" if g == 100 else f"glide{g}"
+            label = f"s={s:.0%}, e={glide}, wr={wr:.1%}"
+        else:
+            label = f"s={s:.0%}, e={e:.0%}, wr={wr:.1%}"
+        rule = Rule(name=label, saving_rate=float(s), equity_share=e, withdrawal_rate=float(wr),
+                    glide_start=g)
         res = simulate(household, rule, market, pay, futures)
         summary = score_result(res, cfg)
+        short = float(res.shortfall.any(axis=1).mean())
         candidates.append(
-            GridCandidate(rule=rule, score=summary.mean, ci_low=summary.ci_low, ci_high=summary.ci_high)
+            GridCandidate(rule=rule, score=summary.mean, ci_low=summary.ci_low, ci_high=summary.ci_high,
+                          certainty_equivalent=summary.certainty_equivalent, share_paths_short=short)
         )
 
     candidates.sort(key=lambda c: c.score, reverse=True)

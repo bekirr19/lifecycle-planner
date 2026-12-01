@@ -11,15 +11,17 @@ from typing import Optional
 class Rule:
     name: str
     saving_rate: float               # share of pay saved while working
-    equity_share: Optional[float]    # fixed stock share; None means "100 - age" glide path
+    equity_share: Optional[float]    # fixed stock share; None means a "glide_start - age" glide path
     withdrawal_rate: float           # share of savings withdrawn each year after retiring
     protect_need: bool = True        # while working, never save so much that spending falls
                                      # below this year's need (if pay allows it)
+    glide_start: int = 100           # glide path only: stock share is (glide_start - age)%,
+                                     # so it falls by one point a year (100 = Bogle rule)
 
     def equity_weight(self, age: int) -> float:
         """Stock share for this age, always between 0 and 1 (no borrowing, no short selling)."""
         if self.equity_share is None:
-            return min(1.0, max(0.0, (100 - age) / 100))
+            return min(1.0, max(0.0, (self.glide_start - age) / 100))
         return min(1.0, max(0.0, self.equity_share))
 
 

@@ -1,0 +1,106 @@
+"""Tests for the "this year" recommendation (model decisions 5 and 6)."""
+from dataclasses import asdict, replace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import app
+from lifecycle_sim import PAY_FLAT, PAY_GROWS, TEACHER_FAMILY, Household, Market, Rule, draw_futures
+from lifecycle_sim.recommend import (
+    SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, fresh_seed, recommend, this_year_plan,
+)
+from lifecycle_sim.score import grid_search
+
+M = Market()
+client = TestClient(app)
+
+
+def test_glide_start_shifts_the_age_based_stock_share():
+    assert Rule("a", 0.1, None, 0.04).equity_weight(35) == pytest.approx(0.65)
+    assert Rule("b", 0.1, None, 0.04, glide_start=120).equity_weight(35) == pytest.approx(0.85)
+    assert Rule("c", 0.1, None, 0.04, glide_start=120).equity_weight(10) == 1.0   # capped
+    assert Rule("d", 0.1, None, 0.04, glide_start=80).equity_weight(85) == 0.0    # floored
+    assert Rule("e", 0.1, 0.3, 0.04, glide_start=120).equity_weight(35) == 0.3    # fixed share ignores it
+
+
+def test_grid_search_tries_each_glide_start():
+    fut = draw_futures(1, 50, 80, M)
+    gs = grid_search(TEACHER_FAMILY, M, PAY_FLAT, fut, [0.05, 0.1], [None, 0.5], [0.04],
+                     glide_starts=(90, 110))
+    assert gs.n_evaluated == 2 * 3
+    starts = {c.rule.glide_start for c in gs.candidates if c.rule.equity_share is None}
+    assert starts == {90, 110}
+
+
+def test_recommendation_is_best_score_among_rules_that_rarely_fall_short():
+    fut = draw_futures(7, 300, 80, M)
+    rec = recommend(TEACHER_FAMILY, M, PAY_GROWS, fut)
+    assert rec.search.n_evaluated == len(SEARCH_SAVING_RATES) * len(SEARCH_GLIDE_STARTS)
+    feasible = [c for c in rec.search.candidates if c.share_paths_short <= 0.05]
+    assert rec.constraint_met and rec.n_feasible == len(feasible)
+    best = max(feasible, key=lambda c: c.score)
+    assert (rec.rule.saving_rate, rec.rule.glide_start) == (best.rule.saving_rate, best.rule.glide_start)
+    assert rec.rule.equity_share is None        # risk always falls as retirement nears
+    assert rec.rule.withdrawal_rate == 0.04     # decision 12
+
+
+def test_when_no_rule_qualifies_the_least_short_one_is_chosen():
+    fut = draw_futures(7, 200, 80, M)
+    rec = recommend(TEACHER_FAMILY, M, PAY_GROWS, fut, max_short_share=-1.0)
+    assert not rec.constraint_met and rec.n_feasible == 0
+    least = min(c.share_paths_short for c in rec.search.candidates)
+    chosen = next(c for c in rec.search.candidates
+                  if (c.rule.saving_rate, c.rule.glide_start) == (rec.rule.saving_rate, rec.rule.glide_start))
+    assert chosen.share_paths_short == least
+
+
+def test_this_year_plan_by_hand():
+    # Teacher family: pay 1,057k, need 647 + 2 x 129 = 905k. Save 5%: 52.85k, spend 1,004.15k.
+    # Savings after: 300 + 52.85 = 352.85k; stocks (120 - 35)% = 85% -> 299.92k, bonds 52.93k.
+    p = this_year_plan(TEACHER_FAMILY, Rule("r", 0.05, None, 0.04, glide_start=120), M)
+    assert p.working and p.need == pytest.approx(905.0)
+    assert p.save == pytest.approx(52.85) and p.spend == pytest.approx(1004.15)
+    assert not p.need_guard_binding
+    assert p.equity == pytest.approx(0.85 * 352.85) and p.bonds == pytest.approx(0.15 * 352.85)
+
+
+def test_this_year_plan_need_guard_lowers_saving():
+    # Pay 1,000k, need 950k: a 20% rule would leave 800k, so saving is cut to 50k (5%).
+    h = Household(age=40, service_start_age=25, retire_age=65, income=1000.0, partner_income=0.0,
+                  wealth=0.0, spending_need=950.0, need_per_child=0.0, children=0)
+    p = this_year_plan(h, Rule("r", 0.20, None, 0.04), M)
+    assert p.need_guard_binding
+    assert p.save == pytest.approx(50.0) and p.saving_rate_used == pytest.approx(0.05)
+    assert p.equity == pytest.approx(0.60 * 50.0)
+
+
+def test_this_year_plan_after_retiring_withdraws():
+    # Retired at 65 after 40 years: pension 0.80 x 0.70 x 500 = 280k; withdraw 4% of 1,000k = 40k.
+    h = Household(age=66, service_start_age=25, retire_age=65, income=500.0, partner_income=0.0,
+                  wealth=1000.0, spending_need=300.0, need_per_child=0.0, children=0)
+    p = this_year_plan(h, Rule("r", 0.10, None, 0.04), M)
+    assert not p.working
+    assert p.income == pytest.approx(280.0) and p.spend == pytest.approx(320.0)
+    assert p.save == pytest.approx(-40.0) and p.savings_after == pytest.approx(960.0)
+
+
+def test_recommend_endpoint():
+    body = {"household": asdict(TEACHER_FAMILY), "n_paths": 200}
+    res = client.post("/recommend", json=body)
+    assert res.status_code == 200
+    data = res.json()
+    plan = data["this_year"]
+    assert plan["save"] + plan["spend"] == pytest.approx(plan["income"])
+    assert plan["equity"] + plan["bonds"] == pytest.approx(plan["savings_after"])
+    assert set(data["comparison"]) == {"recommended", "steady", "age", "cautious"}
+    # Reported numbers come from fresh futures, not the ones the search used.
+    assert data["search"]["fresh_seed"] == fresh_seed(2026) != data["search"]["search_seed"]
+    ret = data["retirement"]
+    assert ret["wealth_p5"] <= ret["wealth_p50"] <= ret["wealth_p95"]
+    assert data["comparison"]["recommended"]["summary"] == data["bands"]["summary"]
+    assert client.post("/recommend", json=body).json() == data   # reproducible
+
+
+def test_recommend_rejects_bad_inputs():
+    bad = replace(TEACHER_FAMILY, retire_age=30)
+    assert client.post("/recommend", json={"household": asdict(bad)}).status_code == 422

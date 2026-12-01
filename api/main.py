@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, model_validator
 from lifecycle_sim import (
     BASELINES, EXAMPLE_HOUSEHOLDS, PAY_FLAT, PAY_GROWS, Household, Market, Rule, draw_futures, simulate, summarize,
 )
+from lifecycle_sim.recommend import MAX_SHORT_SHARE, SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, fresh_seed, recommend
 from lifecycle_sim.score import DEFAULT_SCORE_CONFIG, score_result
 
 MAX_YEARS = 80
@@ -40,8 +41,8 @@ class HouseholdIn(BaseModel):
     income: float = Field(1057, ge=0, description="Own net pay, thousand TL per year")
     partner_income: float = Field(0, ge=0, description="Partner net pay, thousand TL per year")
     wealth: float = Field(300, ge=0, description="Savings today, thousand TL")
-    spending_need: float = Field(750, ge=0, description="Yearly spending need, thousand TL")
-    need_per_child: float = Field(100, ge=0, description="Extra yearly need per child, thousand TL")
+    spending_need: float = Field(647, ge=0, description="Yearly spending need, thousand TL")
+    need_per_child: float = Field(129, ge=0, description="Extra yearly need per child, thousand TL")
     children: int = Field(2, ge=0, le=8)
 
     @model_validator(mode="after")
@@ -123,6 +124,67 @@ def run_simulation(req: SimulateIn) -> dict:
         "score_config": asdict(DEFAULT_SCORE_CONFIG),
         "rules": {key: _bands(h, rule, pay, fut) for key, rule in rules.items()},
     }
+
+
+class RecommendIn(BaseModel):
+    household: HouseholdIn = HouseholdIn()
+    pay_scenario: Literal["grow", "flat"] = "grow"
+    seed: int = Field(2026, ge=0)
+    n_paths: int = Field(1000, ge=10, le=5000)
+
+
+@lru_cache(maxsize=64)
+def _recommend_cached(h: Household, pay_key: str, seed: int, n_paths: int) -> dict:
+    pay = PAY_FLAT if pay_key == "flat" else PAY_GROWS
+    rec = recommend(h, MARKET, pay, futures_for(seed, n_paths))
+    fseed = fresh_seed(seed)
+    fresh = futures_for(fseed, n_paths)
+    rule = rec.rule
+    best = _bands(h, rule, pay, fresh)   # re-tested on futures the search never saw
+    comparison = {"recommended": {"name": rule.name, "summary": best["summary"]}}
+    for key, base in BASELINES.items():
+        comparison[key] = {"name": base.name, "summary": _bands(h, base, pay, fresh)["summary"]}
+
+    ret_idx = min(len(best["ages"]) - 1, max(0, h.retire_age - h.age))
+    plan = asdict(rec.this_year)
+    top = sorted(rec.search.candidates, key=lambda c: c.score, reverse=True)[:5]
+    return {
+        "rule": {
+            "name": rule.name, "saving_rate": rule.saving_rate, "glide_start": rule.glide_start,
+            "withdrawal_rate": rule.withdrawal_rate,
+            "equity_at_retirement": rule.equity_weight(h.retire_age),
+        },
+        "this_year": plan,
+        "retirement": {
+            "age": h.retire_age,
+            "wealth_p5": best["wealth_p5"][ret_idx], "wealth_p25": best["wealth_p25"][ret_idx],
+            "wealth_p50": best["wealth_p50"][ret_idx], "wealth_p75": best["wealth_p75"][ret_idx],
+            "wealth_p95": best["wealth_p95"][ret_idx],
+        },
+        "bands": best,
+        "comparison": comparison,
+        "search": {
+            "n_candidates": rec.search.n_evaluated,
+            "n_feasible": rec.n_feasible,
+            "constraint_met": rec.constraint_met,
+            "max_short_share": MAX_SHORT_SHARE,
+            "saving_rates": list(SEARCH_SAVING_RATES),
+            "glide_starts": list(SEARCH_GLIDE_STARTS),
+            "search_seed": seed, "fresh_seed": fseed, "n_paths": n_paths,
+            "runtime_seconds": rec.search.runtime_seconds,
+            "top": [{"name": c.rule.name, "saving_rate": c.rule.saving_rate,
+                     "glide_start": c.rule.glide_start, "certainty_equivalent": c.certainty_equivalent,
+                     "share_paths_short": c.share_paths_short} for c in top],
+        },
+    }
+
+
+@app.post("/recommend")
+def recommend_this_year(req: RecommendIn) -> dict:
+    """Search a small grid of glide-path rules for this household, re-test the best one on
+    fresh futures, and return this year's plan (save, spend, stocks, bonds)."""
+    h = Household(**req.household.model_dump())
+    return _recommend_cached(h, req.pay_scenario, req.seed, req.n_paths)
 
 
 @app.get("/households")
