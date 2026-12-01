@@ -10,10 +10,22 @@ All amounts are in **thousands of TL per year, in November 2026 money (real term
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                  # 14 tests (simulator + API)
+python -m pytest -q                  # 19 tests (simulator, score, API)
 python run_demo.py                   # comparison table in the terminal
+
+cd frontend && npm ci && npm test && npm run build && cd ..   # build the React interface
 uvicorn api.main:app --reload        # start the API and the interface
 ```
+
+Build the React interface before starting the API. If `frontend/dist` is missing, `/` falls back to the older single-file interface in `web/index.html`.
+
+Or run everything in Docker (builds the interface too):
+
+```bash
+docker compose up --build            # then open http://127.0.0.1:8000
+```
+
+For interface development, run `npm run dev` in `frontend/` (http://127.0.0.1:5173); it forwards API calls to port 8000.
 
 Once the API is running:
 - **Interface:** http://127.0.0.1:8000. The page sends every change to the Python simulator and draws what comes back.
@@ -31,7 +43,9 @@ Once the API is running:
 | `lifecycle_sim/simulator.py` | The budget equation run year by year, and the summary measures |
 | `tests/test_simulator.py` | Hand-checked examples and the rules that must always hold |
 | `api/main.py` | FastAPI service: `POST /simulate`, `GET /health`, and the interface at `/` |
-| `web/index.html` | Interface. Gets all of its calculations from the API (the React version will be built from this) |
+| `lifecycle_sim/score.py` | Draft CRRA consumption score and certainty-equivalent spending, plus a small grid search |
+| `frontend/` | React + TypeScript + Plotly interface (served at `/` once built) |
+| `web/index.html` | Earlier single-file interface, used only when the React build is missing |
 | `tests/test_api.py` | API tests: response shape, repeatability, bad inputs, interface served |
 | `.github/workflows/tests.yml` | CI: runs the tests on every push and pull request |
 
