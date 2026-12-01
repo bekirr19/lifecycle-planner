@@ -177,7 +177,7 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Ne değişti:** Arayüzde görünen "spouse" metinleri "partner" oldu (öğretmen ailesi açıklaması, harcama ihtiyacı varsayım satırı). API alan adları ve kod yorumları aynı.
 - **Neden:** Bekir'in isteği, arayüzde tek terim.
 - **Dosyalar:** `lifecycle_sim/params.py`, `frontend/src/types.ts`, `frontend/src/format.ts`
-- **PR:** #12
+- **PR:** #14
 - **Açık kalan / dikkat:** yok
 
 ### 01.12.2026 — Bekir — Klasik arayüz sadeleştirildi
