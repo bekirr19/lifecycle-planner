@@ -13,10 +13,10 @@ interface RuleComparisonChartProps {
 }
 
 const TABS: { id: CompareMetric; label: string }[] = [
-  { id: "wealth", label: "Median savings" },
-  { id: "spending", label: "Median spending vs. need" },
-  { id: "shortfall", label: "Shortfall share by age" },
-  { id: "allocation", label: "Stock allocation" },
+  { id: "wealth", label: "Savings" },
+  { id: "spending", label: "Spending vs. need" },
+  { id: "shortfall", label: "Falling short" },
+  { id: "allocation", label: "Stock share" },
 ];
 
 export function RuleComparisonChart({
@@ -171,13 +171,13 @@ export function RuleComparisonChart({
 
     const descByMetric: Record<CompareMetric, string> = {
       wealth:
-        "Overlay of median savings trajectories across all four rules on the exact same simulated futures (selected rule shown bolder).",
+        "Savings in a typical future for every rule, on the same simulated futures. The selected rule is drawn bolder.",
       spending:
-        "Overlay of median yearly spending against the dashed household spending need curve across all four rules.",
+        "What each rule lets the family spend each year in a typical future. Dashed line: the family's need.",
       shortfall:
-        "Percentage of simulated futures in which each rule spends less than the household target at every age.",
+        "For each age, the share of futures in which the family spends less than it needs under each rule.",
       allocation:
-        "Share of invested wealth held in the equity fund (BIST 100) by age. The remainder is held in the low-risk asset (government bonds).",
+        "How much of the savings each rule keeps in the stock fund (BIST 100) at each age. The rest is in government bonds. This is the only thing the three fixed rules do differently.",
     };
 
     const plotLayout: PlotlyLayout = {
@@ -221,7 +221,7 @@ export function RuleComparisonChart({
   return (
     <div className="chart-block compare-chart-card">
       <div className="chart-head">
-        <h3>Compare all rules side-by-side</h3>
+        <h3>4. All rules on one chart</h3>
         <div className="tab-group" role="tablist" aria-label="Comparison chart metric">
           {TABS.map((tab) => (
             <button

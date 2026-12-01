@@ -173,6 +173,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
 
+### 01.12.2026 — Bekir — Klasik arayüz sadeleştirildi
+- **Ne değişti:** Başlıktaki alt yazı ve "React + TypeScript…" etiketi kaldırıldı. Öneri kartında "bu aileye özel" vurgusu, büyük tasarruf oranı ve hisse payı kutusu; "How this was chosen" kaldırıldı (sunumda anlatılacak). Alttaki bölüm "Explore the fixed rules" başlığıyla açıklandı; grafikler numaralandı ve her birinin ne gösterdiği yazıldı; maaş senaryosu ve kural açıklamaları sade dille.
+- **Neden:** Bekir'in Chrome'daki incelemesi: her bölümün ne gösterdiği net olsun.
+- **Dosyalar:** `frontend/src/App.tsx`, `frontend/src/components/RecommendationCard.tsx`, `frontend/src/components/RuleComparisonChart.tsx`, `frontend/src/types.ts`, `frontend/src/styles.css`
+- **PR:** #11
+- **Açık kalan / dikkat:** yok
+
 ### 01.12.2026 — Bekir — "Bu yılki planın" öneri kartı ve `/recommend`
 - **Ne değişti:** Haneye göre kural araması (`lifecycle_sim/recommend.py`), `POST /recommend`, klasik arayüzde öneri kartı (`RecommendationCard.tsx`). `Rule`'a `glide_start` eklendi, `grid_search` artık farklı glide path'leri ve açık oranını döndürüyor. API'nin varsayılan hanesi PR #9 değerlerine (647k + 129k) çekildi. 9 yeni backend testi, 2 frontend testi.
 - **Neden:** Hocanın "bu yıl ne yapmalısın" isteği, karar 5 ve 6. Demo 2 Aralık.

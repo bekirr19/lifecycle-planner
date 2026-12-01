@@ -108,7 +108,7 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
     >
       <div className="rec-head">
         <span className="rec-kicker">
-          Your plan for this year · age {p.age}
+          Recommended for this family · this year (age {p.age})
           {loading && <span className="rec-updating"> · updating…</span>}
         </span>
         {retiring ? (
@@ -122,6 +122,24 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
             month) and spend {formatYearlyMoney(p.spend)}.
           </h2>
         )}
+      </div>
+
+      <div className="rec-rule">
+        <div>
+          <span className="rec-label">Saving rate</span>
+          <strong>{pctRound(r.saving_rate)} of net pay</strong>
+        </div>
+        <div>
+          <span className="rec-label">Stock share</span>
+          <strong>
+            {equityPct}% now → {Math.round(r.equity_at_retirement * 100)}% at {ret.age}
+          </strong>
+        </div>
+        <p>
+          Found by simulation for <b>this family's</b> age, pay, savings, children and pension: the
+          best of {s.n_candidates} rules tested on {s.n_paths.toLocaleString("en-US")} possible
+          futures. Change any number above and the advice is recalculated.
+        </p>
       </div>
 
       <div className="rec-tiles">
@@ -156,9 +174,8 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
       </div>
 
       <p className="rec-glide">
-        Risk falls as retirement nears: the stock share follows <b>{formatGlide(r.glide_start)}</b>,
-        one point less each year: {equityPct}% now, {Math.round(r.equity_at_retirement * 100)}% at{" "}
-        {ret.age}.{" "}
+        Risk falls as retirement nears: the stock share is <b>{formatGlide(r.glide_start)}</b>, one
+        point less each year.{" "}
         {p.need_guard_binding &&
           `The rule saves ${pctRound(r.saving_rate)} of pay, but this year's need (children) keeps saving at ${formatPct(p.saving_rate_used)}.`}
       </p>
@@ -185,6 +202,10 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
             Chance of falling below your spending need in some year:{" "}
             <b>{formatPct(recSummary.share_paths_short)}</b>
           </p>
+          <p className="rec-caption">
+            Chart: this family's savings by age if it follows the plan. Line: a typical future.
+            Bands: how far it can go up or down.
+          </p>
           {chart && (
             <PlotlyChart
               data={chart.data}
@@ -195,7 +216,7 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
         </div>
 
         <div className="rec-compare">
-          <h3>Compared with the fixed rules</h3>
+          <h3>Recommended vs. the fixed rules (same futures)</h3>
           <div className="scroll">
             <table className="num-table">
               <thead>
@@ -233,17 +254,10 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
               </tbody>
             </table>
           </div>
-          <p className="rec-method">
-            <b>How this was chosen.</b> We tried {s.n_candidates} rules (save{" "}
-            {pctRound(s.saving_rates[0])}–{pctRound(s.saving_rates[s.saving_rates.length - 1])} of
-            pay; stock share ({s.glide_starts[0]}…{s.glide_starts[s.glide_starts.length - 1]} − age)%;
-            withdraw {pctRound(r.withdrawal_rate)} a year after retiring) on the same{" "}
-            {s.n_paths.toLocaleString("en-US")} simulated futures.{" "}
-            {s.constraint_met
-              ? `Of the ${s.n_feasible} rules that fall short of need in at most ${pctRound(s.max_short_share)} of futures, this one has the highest CRRA score.`
-              : `No rule kept shortfall under ${pctRound(s.max_short_share)}, so this is the one that falls short least often.`}{" "}
-            All numbers on this card are a re-test on {s.n_paths.toLocaleString("en-US")} fresh futures
-            the search never saw (seed {s.fresh_seed}).
+          <p className="rec-caption">
+            Every rule runs on the same 1,000 futures for this family. "Falls short": chance that
+            spending drops below need in some year. "CRRA equiv. spending": the steady yearly
+            spending that would feel as good as the rule's ups and downs (higher is better).
           </p>
         </div>
       </div>

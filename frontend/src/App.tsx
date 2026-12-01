@@ -477,9 +477,12 @@ export function App() {
     if (household.retire_age <= household.age) {
       return `Already retired: savings fund withdrawals starting at age ${household.age}.`;
     }
-    return `Under ${activeResult.name}, median savings at age ${household.retire_age} reach ${formatMoney(
+    const endAge = activeResult.ages[activeResult.need.length - 1];
+    return `Savings grow until retirement: at ${household.retire_age} they reach ${formatMoney(
       activeResult.wealth_p50[retIdx]
-    )} (bad 1-in-20 future: ${formatMoney(activeResult.wealth_p5[retIdx])}).`;
+    )} in a typical future (${formatMoney(activeResult.wealth_p5[retIdx])} in a bad 1-in-20 future). After ${household.retire_age} the family lives on the pension plus 4% of savings a year, so ${formatMoney(
+      activeResult.wealth_p50[activeResult.wealth_p50.length - 1]
+    )} is still left at ${endAge}. Dark band: middle half of futures; light band: 90% of futures.`;
   }, [activeResult, household.age, household.retire_age]);
 
   const spendTakeaway = useMemo(() => {
@@ -488,15 +491,15 @@ export function App() {
       (c, i) => c < activeResult.need[i] - 1e-9
     ).length;
     if (gapYears === 0) {
-      return "In the median future, spending meets the household target every year.";
+      return "In a typical future, spending covers the need every year.";
     }
-    return `In the median future, spending falls below target in ${gapYears} of ${activeResult.need.length} simulated years.`;
+    return `In a typical future, spending is below need in ${gapYears} of ${activeResult.need.length} years.`;
   }, [activeResult]);
 
   const shortTakeaway = useMemo(() => {
     if (!activeResult) return "";
     if (activeResult.summary.share_paths_short === 0) {
-      return "No simulated future falls short of spending need.";
+      return "Under this rule, no simulated future falls short.";
     }
     let worstIdx = 0;
     activeResult.share_short_by_age.forEach((v, i) => {
@@ -518,16 +521,7 @@ export function App() {
     <div className="wrap">
       <header className="top">
         <div>
-          <div className="brand">
-            Lifecycle Planner{" "}
-            <span className="pill">React + TypeScript + Plotly · FastAPI</span>
-          </div>
-          <p className="note">
-            Synthetic households · Educational comparison of saving and investment rules, not
-            personal financial advice. Calibrated to Türkiye in{" "}
-            <strong>thousands of TL per year (November 2026 real terms)</strong>; net pay is
-            entered per month.
-          </p>
+          <div className="brand">Lifecycle Planner</div>
         </div>
         <div className="top-actions">
           <a className="action-link" href="#/">
@@ -672,7 +666,7 @@ export function App() {
             : loading
               ? "Running Python simulator…"
               : data
-                ? `Simulated ${data.n_paths.toLocaleString("en-US")} common futures (seed ${data.seed}) across all four rules.`
+                ? `All amounts are in today's money (thousand TL). Each rule is tested on the same ${data.n_paths.toLocaleString("en-US")} simulated futures.`
                 : ""}
         </div>
 
@@ -690,12 +684,23 @@ export function App() {
         dark={dark}
       />
 
+      <div className="explore-head">
+        <h2>Explore the fixed rules</h2>
+        <p>
+          Pick a rule on the left. The three charts on the right then show that rule for this
+          family, from age {household.age} to {data?.market.end_age ?? 90}: how savings grow until
+          retirement at {household.retire_age} and are spent after it, how much the family can
+          spend each year, and how often it cannot cover its needs.
+        </p>
+      </div>
+
       <div className="work">
         <aside className="rules">
-          <h2>Saving &amp; investment rule</h2>
+          <h2>Which rule?</h2>
           <p className="sub">
-            Each rule picks saving rate while working, stock share, and annual withdrawal rate in
-            retirement using only current-year information.
+            The three fixed rules all save 10% of pay and take 4% of savings a year after
+            retiring. They differ only in how much of the savings is in the stock fund (the rest is
+            in government bonds).
           </p>
 
           <fieldset className="rule-list">
@@ -778,7 +783,7 @@ export function App() {
           </fieldset>
 
           <fieldset className="rule-list" style={{ marginTop: 24 }}>
-            <legend className="legend-heading">Pay scenario</legend>
+            <legend className="legend-heading">How will pay change until retirement?</legend>
             <label className={payScenario === "grow" ? "rule on" : "rule"}>
               <input
                 type="radio"
@@ -788,8 +793,8 @@ export function App() {
                 onChange={() => setPayScenario("grow")}
               />
               <span>
-                <b>Pay grows</b>
-                <small>+1%/yr real pay growth from promotions and 2%/yr random shocks.</small>
+                <b>Pay rises with promotions</b>
+                <small>1% a year above inflation, with small random ups and downs.</small>
               </span>
             </label>
             <label className={payScenario === "flat" ? "rule on" : "rule"}>
@@ -801,15 +806,15 @@ export function App() {
                 onChange={() => setPayScenario("flat")}
               />
               <span>
-                <b>Pay stays the same</b>
-                <small>Real pay stays constant until retirement with zero random shocks.</small>
+                <b>Pay only keeps up with inflation</b>
+                <small>Same buying power every year until retirement, no surprises.</small>
               </span>
             </label>
           </fieldset>
 
           <div className="sim-controls">
             <div className="sim-row">
-              <label htmlFor="paths-select">Simulated paths</label>
+              <label htmlFor="paths-select">Simulated futures</label>
               <select
                 id="paths-select"
                 value={nPaths}
@@ -841,7 +846,10 @@ export function App() {
             <>
               <div className="chart-block">
                 <div className="chart-head">
-                  <h3>Savings over a lifetime — {activeResult.name}</h3>
+                  <h3>
+                    1. Savings from age {household.age} to {activeResult.ages[activeResult.need.length - 1]} —{" "}
+                    {activeResult.name}
+                  </h3>
                 </div>
                 <p className="takeaway">{wealthTakeaway}</p>
                 <PlotlyChart
@@ -885,9 +893,13 @@ export function App() {
               <div className="pair">
                 <div className="chart-block">
                   <div className="chart-head">
-                    <h3>Spending against need</h3>
+                    <h3>2. Yearly spending vs. what the family needs</h3>
                   </div>
-                  <p className="takeaway">{spendTakeaway}</p>
+                  <p className="takeaway">
+                    Dashed line: the family's yearly need (higher while the children live at home).
+                    Green line: what the family spends under this rule in a typical future.{" "}
+                    {spendTakeaway}
+                  </p>
                   <PlotlyChart
                     data={spendChart.data}
                     layout={spendChart.layout}
@@ -897,9 +909,12 @@ export function App() {
 
                 <div className="chart-block">
                   <div className="chart-head">
-                    <h3>Futures falling short</h3>
+                    <h3>3. How often the family can't cover its needs</h3>
                   </div>
-                  <p className="takeaway">{shortTakeaway}</p>
+                  <p className="takeaway">
+                    Share of the simulated futures in which spending is below need at that age.{" "}
+                    {shortTakeaway}
+                  </p>
                   <PlotlyChart
                     data={shortChart.data}
                     layout={shortChart.layout}
@@ -928,13 +943,13 @@ export function App() {
       {data && comparisonBest && (
         <section className="block" aria-label="Rule comparison summary">
           <div className="section-head">
-            <h2>How the rules compare</h2>
+            <h2>Summary table: the fixed rules for this family</h2>
             <p>
-              All four rules run on the exact same {data.n_paths.toLocaleString("en-US")} simulated
-              futures (seed {data.seed}). Click any row to highlight it in the charts. Best value in
-              each column is accented. The <strong>Draft CRRA Score</strong> is proposed for advisor
-              review. The recommended rule at the top of the page comes from a bounded policy search
-              (<code>/recommend</code>) re-tested on fresh futures.
+              One row per rule, one result per column, all on the same{" "}
+              {data.n_paths.toLocaleString("en-US")} simulated futures. Green marks the best value in
+              each column. Click a row to show that rule in the charts above. "CRRA equiv. spending"
+              is the steady yearly spending that would feel as good as the rule's ups and downs
+              (higher is better).
             </p>
           </div>
           <div className="scroll">
