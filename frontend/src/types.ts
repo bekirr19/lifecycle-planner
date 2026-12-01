@@ -122,7 +122,7 @@ export const FALLBACK_EXAMPLE: ExampleHousehold = {
   key: "teacher",
   name: "Teacher family",
   description:
-    "A teacher (grade 1/4), a spouse who does not work, and two children aged 4 and 10.",
+    "A teacher (grade 1/4), a partner who does not work, and two children aged 4 and 10.",
   household: DEFAULT_HOUSEHOLD,
 };
 

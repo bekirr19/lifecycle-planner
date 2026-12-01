@@ -81,7 +81,7 @@ DUAL_EARNER_FAMILY = Household(
 )
 
 EXAMPLE_HOUSEHOLDS = {
-    "teacher": ("Teacher family", "A teacher (grade 1/4), a spouse who does not work, and two children aged 4 and 10.",
+    "teacher": ("Teacher family", "A teacher (grade 1/4), a partner who does not work, and two children aged 4 and 10.",
                 TEACHER_FAMILY),
     "dual": ("Two civil servants", "A civil servant (grade 9/1) and a nurse (grade 5/1), both working, with one child aged 2.",
              DUAL_EARNER_FAMILY),
