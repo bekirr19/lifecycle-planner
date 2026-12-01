@@ -154,3 +154,60 @@ export const BASE_RULE_META: Record<RuleId, RuleMeta> = {
     color: "#7C3AED",
   },
 };
+
+export interface RecommendRequest {
+  household: Household;
+  pay_scenario: PayScenarioId;
+  seed: number;
+  n_paths: number;
+}
+
+export interface YearPlan {
+  age: number;
+  working: boolean;
+  income: number;
+  need: number;
+  save: number;
+  spend: number;
+  saving_rate_used: number;
+  need_guard_binding: boolean;
+  savings_after: number;
+  equity_weight: number;
+  equity: number;
+  bonds: number;
+}
+
+export interface RecommendedRule {
+  name: string;
+  saving_rate: number;
+  glide_start: number;
+  withdrawal_rate: number;
+  equity_at_retirement: number;
+}
+
+export interface RecommendResponse {
+  rule: RecommendedRule;
+  this_year: YearPlan;
+  retirement: {
+    age: number;
+    wealth_p5: number;
+    wealth_p25: number;
+    wealth_p50: number;
+    wealth_p75: number;
+    wealth_p95: number;
+  };
+  bands: RuleResult;
+  comparison: Record<"recommended" | "steady" | "age" | "cautious", { name: string; summary: RuleSummary }>;
+  search: {
+    n_candidates: number;
+    n_feasible: number;
+    constraint_met: boolean;
+    max_short_share: number;
+    saving_rates: number[];
+    glide_starts: number[];
+    search_seed: number;
+    fresh_seed: number;
+    n_paths: number;
+    runtime_seconds: number;
+  };
+}

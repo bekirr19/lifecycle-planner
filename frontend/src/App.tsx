@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PlotlyLayout, PlotlyTrace } from "plotly.js-basic-dist-min";
-import { fetchExampleHouseholds, runSimulation, validateHousehold } from "./api";
+import { fetchExampleHouseholds, fetchRecommendation, runSimulation, validateHousehold } from "./api";
 import { PlotlyChart } from "./components/PlotlyChart";
+import { RecommendationCard } from "./components/RecommendationCard";
 import { RuleComparisonChart } from "./components/RuleComparisonChart";
 import {
   buildAssumptionRows,
@@ -21,6 +22,7 @@ import {
   FALLBACK_EXAMPLE,
   Household,
   PayScenarioId,
+  RecommendResponse,
   RULE_ORDER,
   RuleId,
   SimulateResponse,
@@ -57,6 +59,10 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<SourceKind | "all">("all");
   const abortRef = useRef<AbortController | null>(null);
+  const [rec, setRec] = useState<RecommendResponse | null>(null);
+  const [recLoading, setRecLoading] = useState<boolean>(false);
+  const [recError, setRecError] = useState<string | null>(null);
+  const recAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
@@ -120,6 +126,35 @@ export function App() {
 
     return () => window.clearTimeout(timer);
   }, [household, customRule, payScenario, seed, nPaths, validationError]);
+
+  // The recommendation does not depend on the custom rule, so slider moves do not rerun it.
+  useEffect(() => {
+    if (validationError) {
+      setRecLoading(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      recAbortRef.current?.abort();
+      const controller = new AbortController();
+      recAbortRef.current = controller;
+      setRecLoading(true);
+      setRecError(null);
+      fetchRecommendation(
+        { household, pay_scenario: payScenario, seed, n_paths: nPaths },
+        controller.signal
+      )
+        .then((res) => {
+          setRec(res);
+          setRecLoading(false);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setRecLoading(false);
+          setRecError(err instanceof Error ? err.message : "Recommendation request failed.");
+        });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [household, payScenario, seed, nPaths, validationError]);
 
   const activePreset = useMemo(
     () => examples.find((e) => e.key === activePresetKey) ?? null,
@@ -648,6 +683,13 @@ export function App() {
         </p>
       </section>
 
+      <RecommendationCard
+        rec={validationError ? null : rec}
+        loading={recLoading}
+        error={validationError ?? recError}
+        dark={dark}
+      />
+
       <div className="work">
         <aside className="rules">
           <h2>Saving &amp; investment rule</h2>
@@ -891,8 +933,8 @@ export function App() {
               All four rules run on the exact same {data.n_paths.toLocaleString("en-US")} simulated
               futures (seed {data.seed}). Click any row to highlight it in the charts. Best value in
               each column is accented. The <strong>Draft CRRA Score</strong> is proposed for advisor
-              review; bounded policy search (<code>/optimise</code>) and fresh-path evaluation come
-              in the final scope.
+              review. The recommended rule at the top of the page comes from a bounded policy search
+              (<code>/recommend</code>) re-tested on fresh futures.
             </p>
           </div>
           <div className="scroll">

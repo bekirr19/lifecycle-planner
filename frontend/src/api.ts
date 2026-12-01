@@ -2,6 +2,8 @@ import {
   ExampleHousehold,
   FALLBACK_EXAMPLE,
   Household,
+  RecommendRequest,
+  RecommendResponse,
   SimulateRequest,
   SimulateResponse,
 } from "./types";
@@ -46,11 +48,8 @@ export function validateHousehold(h: Household): string | null {
   return null;
 }
 
-export async function runSimulation(
-  req: SimulateRequest,
-  signal?: AbortSignal
-): Promise<SimulateResponse> {
-  const res = await fetch(`${API_BASE}/simulate`, {
+async function postJson<T>(path: string, req: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req),
@@ -66,7 +65,19 @@ export async function runSimulation(
           : `Simulator returned HTTP ${res.status}`;
     throw new Error(detail);
   }
-  return (await res.json()) as SimulateResponse;
+  return (await res.json()) as T;
+}
+
+export function runSimulation(req: SimulateRequest, signal?: AbortSignal): Promise<SimulateResponse> {
+  return postJson<SimulateResponse>("/simulate", req, signal);
+}
+
+/** Searches rules for this household and returns this year's plan (save, spend, stocks, bonds). */
+export function fetchRecommendation(
+  req: RecommendRequest,
+  signal?: AbortSignal
+): Promise<RecommendResponse> {
+  return postJson<RecommendResponse>("/recommend", req, signal);
 }
 
 export async function fetchExampleHouseholds(): Promise<ExampleHousehold[]> {

@@ -3,7 +3,9 @@ import { validateHousehold } from "./api";
 import {
   buildAssumptionRows,
   formatMoney,
+  formatGlide,
   formatPct,
+  formatPerMonth,
   formatYearlyMoney,
   monthlyToYearly,
   yearlyToMonthly,
@@ -118,5 +120,15 @@ describe("monthly pay conversion", () => {
   it("turns a monthly entry back into a yearly amount for the API", () => {
     expect(monthlyToYearly(88)).toBe(1056);
     expect(monthlyToYearly(0)).toBe(0);
+  });
+});
+
+describe("recommendation card formatting", () => {
+  it("writes a glide path the way the card reads it", () => {
+    expect(formatGlide(120)).toBe("(120 − age)%");
+  });
+  it("shows a yearly saving as a monthly amount", () => {
+    expect(formatPerMonth(52.85)).toBe("4.4k TL");
+    expect(formatPerMonth(1200)).toBe("100k TL");
   });
 });

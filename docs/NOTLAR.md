@@ -2,7 +2,7 @@
 
 Bu dosya Bekir ile Ömer'in ortak defteri. Neler konuşuldu, hangi kararlar alındı, kim neyi değiştirdi, hepsi burada. Kodda bir değişiklik yapan herkes, PR'ını açmadan önce en alttaki **Çalışma günlüğü** bölümüne bir kayıt ekler (şablon aşağıda).
 
-Son güncelleme: 29 Kasım 2026 (Bekir, model kararları uygulandı)
+Son güncelleme: 1 Aralık 2026 (Bekir, "Bu yılki planın" öneri kartı)
 
 ---
 
@@ -27,12 +27,12 @@ Hoca önceki sunumu beğenmedi. İstediği şey şu:
 
 **Eksik ya da farklı**
 1. ~~Risksiz varlık "mevduat" diye geçiyordu.~~ **Çözüldü (PR #9):** artık devlet tahvili (karar 1).
-2. **"Bu yıl ne yapmalısın?" öneri kartı yok.** En büyük eksik bu. Hesap büyük ölçüde var, `grid_search` API'ye bağlanmadı ve kart arayüzde yok.
+2. ~~"Bu yıl ne yapmalısın?" öneri kartı yok.~~ **Çözüldü (Adım 13):** `POST /recommend` ve klasik arayüzdeki "Your plan for this year" kartı.
 3. **Çözüldü (PR #9).** Age-based kuralı eskiden kötü görünüyordu. Sebebi glide path değil: kural %15 biriktiriyor, öğretmen ailesi çocuklu yıllarda ihtiyacının altına düşüyor. Çözüm: karşılaştırmada eşit tasarruf oranı (karar 4) ve ihtiyaç koruması (karar 14).
 
 ## 3. Model kararları
 
-> **Durum: 29 Kasım'da Bekir onayladı.** 1, 4, 13 ve 14 numaralı kararlar koda işlendi (PR #9). 5 ve 6 (arama + öneri kartı) sırada. Hocaya sorulacaklar hâlâ açık. Tam tablo, kaynak linkleriyle: [Model kararları: karar, kaynak, gerekçe](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4)
+> **Durum: 29 Kasım'da Bekir onayladı.** 1, 4, 13 ve 14 numaralı kararlar koda işlendi (PR #9). 5 ve 6 (arama + öneri kartı) 1 Aralık'ta uygulandı (Adım 13). Hocaya sorulacaklar hâlâ açık. Tam tablo, kaynak linkleriyle: [Model kararları: karar, kaynak, gerekçe](https://claude.ai/artifact/4BHCvmk35JE4KQcR4o9Fz4)
 
 Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak), **Varsayım** (bizim seçimimiz, hocaya sorulacak).
 
@@ -42,8 +42,8 @@ Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak),
 | 2 | Riskli varlık | BIST 100 fonu, reel ortalama %4, oynaklık %24 | Oynaklık: Taşkıran (2026), aylık s.s. %6,84 × √12. %4 ortalama varsayım | Yayımlanmış + Varsayım | Kodda (ilk sürümden beri) |
 | 3 | Yaşa göre risk | Hisse payı = (100 − yaş)% | Bogle "yaşın kadar tahvil"; Vanguard hedef tarihli fonlar benzer yol | Yayımlanmış | Kodda (ilk sürümden beri) |
 | 4 | Kural karşılaştırmasında tasarruf oranı | Tüm kurallarda aynı (%10) | Guide: "common random draws". Yalnız hisse payının etkisi görülsün | Varsayım (yöntem) | ✅ Uygulandı (PR #9) |
-| 5 | Öneri kartındaki tasarruf oranı | Haneye göre küçük ızgara aramasıyla seçilir | Şartname: "bounded policy search" | Yayımlanmış (şartname) | ⏳ Sırada |
-| 6 | "Bu yıl ne yapmalısın" çıktısı | Bu yılki tasarruf (TL), riskli/risksiz dağılım (TL), emeklilikte beklenen birikim bandı | Guide: kural bugünkü yaş/gelir/servetle karar verir | Yayımlanmış (guide) | ⏳ Sırada |
+| 5 | Öneri kartındaki tasarruf oranı | Haneye göre küçük ızgara aramasıyla seçilir: %0–30 tasarruf × (80…120 − yaş)% hisse, açık ihtimali ≤ %5 olanlar arasında en yüksek CRRA | Şartname: "bounded policy search" | Yayımlanmış (şartname) + Varsayım (%5 sınırı) | ✅ Uygulandı (Adım 13) |
+| 6 | "Bu yıl ne yapmalısın" çıktısı | Bu yılki tasarruf (TL), riskli/risksiz dağılım (TL), emeklilikte beklenen birikim bandı | Guide: kural bugünkü yaş/gelir/servetle karar verir | Yayımlanmış (guide) | ✅ Uygulandı (Adım 13) |
 | 7 | Emeklilik geliri | min(%90, %2 × hizmet yılı) × %70 × kariyer ortalama maaşı | 5510 sayılı Kanun. **%70 bizim varsayımımız** (maaşın emekliliğe sayılan kısmı) | Yayımlanmış + Varsayım | Kodda (ilk sürümden beri) |
 | 8 | Emeklilik yaşı | Kullanıcı girer, örnekte 65 | SGK kuralları kontrol edilecek | Kullanıcı | Kodda (ilk sürümden beri) |
 | 9 | Maaş | Kullanıcı girer; örnek öğretmen 1/4, 1.057k TL/yıl | Gayriresmi hesaplayıcılar | Kullanıcı | Kodda (ilk sürümden beri) |
@@ -121,13 +121,22 @@ Projenin başından bugüne sırasıyla. Her adımda ne yapıldığı, neden yap
 
 **Sonuç (öğretmen ailesi, maaş artıyor):** açık veren yol oranı tüm kurallarda **%0** oldu (önce Steady %77, Age-based %100, Cautious %71). Emeklilikte kötü durum (%5'lik dilim) birikimi: **Cautious 4,4M, Age-based 3,3M, Steady 2,6M TL**. Yani hocanın önerdiği yaşa göre azalan risk artık Steady'den daha iyi çıkıyor.
 
-**Sıradaki adım:** `grid_search`'ü API'ye bağlamak ve "Bu yılki önerin" kartı (Bölüm 6, karar 5 ve 6). Birleşince buraya Adım 13 olarak eklenecek.
+**Adım 13: "Bu yılki planın" öneri kartı (1 Aralık, Bekir).** Karar 5 ve 6 uygulandı:
+- `lifecycle_sim/recommend.py`: 35 aday kural (tasarruf %0, %5, …, %30 × hisse payı (80, 90, 100, 110, 120 − yaş)%, emeklilikte %4 çekim). Hepsi yaşla azalan risk, yani hocanın istediği glide path. Her aday aynı 1.000 senaryoda CRRA ile puanlanıyor. Açık ihtimali en fazla %5 olanlar arasında en yüksek puanlı seçiliyor. Seçilen kural ve 3 temel kural, aramanın görmediği yeni 1.000 senaryoda tekrar test ediliyor (fresh paths).
+- `Rule.glide_start`: hisse payı (glide_start − yaş)%. Varsayılan 100, yani Age-based kuralı değişmedi.
+- `POST /recommend` (~0,1 sn): bu yılki tasarruf, harcama, hisse fonu ve tahvil tutarları (TL), emeklilikteki birikim bandı, açık ihtimali ve 3 kuralla karşılaştırma.
+- Klasik arayüzde (`/#/classic`) hane bilgilerinin hemen altında büyük "Your plan for this year" kartı: 4 kutu (biriktir / harca / hisse / tahvil), hisse-tahvil çubuğu, emekliliğe kadar birikim grafiği, 3 kuralla karşılaştırma tablosu ve "nasıl seçildi" açıklaması.
+
+**Sonuç (öğretmen ailesi, maaş artar):** Bu yıl **53k TL biriktir** (ayda ~4,4k), 1.004k harca; 353k birikimin **300k'sı hisse fonuna (%85), 53k'sı tahvile**. Hisse payı her yıl 1 puan düşer, 65'te %55. Emeklilikte birikim muhtemelen 2,2M–4,7M TL (medyan 3,1M), açık ihtimali %0.
+
+**Dikkat (sunumda sorulabilir):** Arama öğretmen ailesine temel kurallardan (%10) daha az, %5 tasarruf öneriyor. Sebebi model: iskonto 0,97 bugünkü harcamayı öne çekiyor, 5510 emekli aylığı maaşın ~%59'unu karşılıyor ve miras (bequest) ağırlığı 0. Daha yüksek tasarruf için γ, β ya da emeklilikte gelir hedefi hocayla konuşulmalı. İki memurlu aile maaş sabitken %15 tasarruf ve (80 − yaş)% hisse alıyor, yani öneri haneye göre değişiyor.
 
 ## 6. Sıradaki işler
 
 - [x] Model kararlarını onayla, sonra kodu güncelle (risksiz = devlet tahvili, TÜİK harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması) — Bekir (PR #9)
-- [ ] `grid_search`'ü API'ye bağla (ör. `POST /recommend`) — Bekir / Ömer
-- [ ] Arayüze "Bu yılki önerin" kartı — Ömer
+- [x] `grid_search`'ü API'ye bağla (`POST /recommend`) — Bekir (Adım 13)
+- [x] Klasik arayüze "Bu yılki planın" kartı — Bekir (Adım 13)
+- [ ] Yeni tasarıma (`/`) da öneri kartı (istenirse) — Ömer
 - [ ] Canva tasarımını seç, 1. taslaktaki uydurma rakamları (540k, %2,1, %3,4) gerçek sonuçlarla değiştir; sonuç slaytlarını PR #9'in yeni rakamlarıyla güncelle — Bekir
 - [ ] Bundan sonraki PR'ları birbirimize review ettirelim (hoca review edilmiş PR görmek istiyor)
 
@@ -163,6 +172,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 01.12.2026 — Bekir — "Bu yılki planın" öneri kartı ve `/recommend`
+- **Ne değişti:** Haneye göre kural araması (`lifecycle_sim/recommend.py`), `POST /recommend`, klasik arayüzde öneri kartı (`RecommendationCard.tsx`). `Rule`'a `glide_start` eklendi, `grid_search` artık farklı glide path'leri ve açık oranını döndürüyor. API'nin varsayılan hanesi PR #9 değerlerine (647k + 129k) çekildi. 9 yeni backend testi, 2 frontend testi.
+- **Neden:** Hocanın "bu yıl ne yapmalısın" isteği, karar 5 ve 6. Demo 2 Aralık.
+- **Dosyalar:** `lifecycle_sim/recommend.py`, `lifecycle_sim/rules.py`, `lifecycle_sim/score.py`, `api/main.py`, `tests/test_recommend.py`, `frontend/src/components/RecommendationCard.tsx`, `frontend/src/App.tsx`, `frontend/src/api.ts`, `frontend/src/types.ts`, `frontend/src/format.ts`, `frontend/src/format.test.ts`, `frontend/src/styles.css`, `README.md`
+- **PR:** #11
+- **Açık kalan / dikkat:** %5 açık sınırı bizim varsayımımız. Öğretmen ailesi için öneri %5 tasarruf (bkz. Adım 13 notu). Yeni tasarımda kart yok.
 
 ### 29.11.2026 — Bekir — Adım 12 ve karar durumları eklendi
 - **Ne değişti:** Bölüm 5'e Adım 12 (PR #9, model kararları ve yeni sonuçlar) eklendi. Bölüm 3 tablosuna "Durum" sütunu eklendi (1, 4, 13, 14 uygulandı; 5, 6 sırada). Bölüm 2'deki çözülen maddeler işaretlendi.
