@@ -1,6 +1,6 @@
 # Speaker notes – Intermediate demo, 2 Dec 2026 (GTÜ template, ~6 min, B1 English)
 
-Bekir: slides 1, 2, 3, 5, 6 · Ömer: slides 4, 7, 8, 9, 10 · Slide 11 is backup (no speech).
+Bekir: slides 1–5 · Ömer: slides 6–10 · Slide 11 is backup (no speech).
 
 ## 1. Lifecycle Financial Planning and Policy Optimisation Platform
 [Speaker: Bekir]
@@ -22,22 +22,11 @@ On the left, the user enters age, pay, family and savings.
 Below that is the answer: how much to save, how much to put in stocks and bonds, and the money at 65.
 On the right is our example family. A teacher, 35 years old. The partner does not work, and they have two children.
 They earn about 1 million TL a year and need about 905 thousand TL to live. This need comes from TÜİK.
-Now Ömer will show how the whole system works.
+Next, let's look inside the simulator.
 
-## 4. End-to-End System
-[Speaker: Ömer]
-Thank you, Bekir. This slide shows the full system. It works from start to end.
-Follow the arrows from left to right.
-Step 1: the user fills a form in our web app.
-Step 2: the app sends the data to our API.
-Step 3: the API starts the simulator. The simulator tries 1,000 random futures.
-Step 4: the answer goes back to the app: this year's plan, the charts and the score.
-Below are our checks. I will show them on GitHub in a minute.
-Now Bekir will explain the model inside the simulator.
-
-## 5. The Model: One Year
+## 4. The Model: One Year
 [Speaker: Bekir]
-Thank you, Ömer. Inside the simulator, every year has the same five steps.
+Inside the simulator, every year has the same five steps.
 Step 1: money comes in. Pay grows over time. After 65, the family gets retirement pay from the state.
 Step 2: a rule decides how much to spend. The family never spends less than it needs.
 Step 3: the rest goes into a stock fund and government bonds.
@@ -45,22 +34,31 @@ Step 4: the market goes up or down. This is random.
 Step 5: we go to the next year.
 The box below shows this in one line. The family never borrows money.
 
-## 6. Our Numbers and Their Sources
+## 5. Our Numbers and Their Sources
 [Speaker: Bekir]
 Every number in our model has a source. This table shows them.
 Stocks: on average, they grow 4 percent a year more than prices. But they go up and down a lot. This is from a 2026 study on Borsa Istanbul.
 The safe choice is government bonds, DİBS. They grow 2 percent a year more than prices.
 From TÜİK, families save about 14 percent of their pay, so they spend about 86 percent.
-One limit: the bond number is fixed. We will try other numbers later.
-Now Ömer will show our engineering work.
+Now Ömer will show how the whole system works.
+
+## 6. End-to-End System
+[Speaker: Ömer]
+Thank you, Bekir. This slide shows the full system. It works from start to end.
+Step 1: the user fills a form in our web app.
+Step 2: the app sends the data to our API.
+Step 3: the API starts the simulator. The simulator tries 1,000 random futures.
+Step 4: the answer goes back to the app: this year's plan, the charts and the score.
+Below are our checks. I will show them on GitHub in a minute.
+Next, our engineering work.
 
 ## 7. What We Engineered
 [Speaker: Ömer]
-Thank you, Bekir. What did we do as engineers? There are three points.
+What did we do as engineers? There are three points.
 First, the program has separate parts: the simulator, the score, the API and the web app. We test each part alone.
 Second, we checked the code by hand. We solved two small examples on paper, and the code gives the same numbers. 
 Third, the test is fair and gives the same result every time. All rules see the same 1,000 futures. A search finds the best saving amount for this year.
-Git, GitHub and Docker are our tools. The next slide shows the proof.
+The next slide shows the proof.
 
 ## 8. Git and CI/CD Evidence
 [Speaker: Ömer]
@@ -81,19 +79,21 @@ At 65, the middle result is about 3.1 million TL. In a bad case, one in twenty, 
 [Change the age to 50 — the card updates automatically.] Now there are fewer stocks, because retirement is closer.
 [If the app does not open, use the picture on this slide.]
 
-## 10. Next Steps
+## 10. Next Version: A Better Simulation
 [Speaker: Ömer]
-These are our next steps.
-First, we will put the app online automatically with Docker and CI/CD. We will also test more households and run sensitivity checks with different returns and pay.
-Second, our limits. There is no minimum retirement pay yet. The bond number is fixed. And the children's costs all stop at the same time.
-Third, our final report is due on 10 January.
+How can we make the advice better? This slide shows our plan for the next version.
+First, retirement pay: we will use the full SGK rules and the minimum retirement pay.
+Second, inflation: now the bond return is fixed. We will make inflation and bond returns random.
+Third, pay: we will use real pay steps for teachers.
+Fourth, child costs will change with age, and we will add health costs.
+Fifth, the saving rate can change with age, and we will test more families and market scenarios.
+Last, more choices, like gold and dollars, and the user's own risk level.
 Thank you. We are ready for your questions.
 
-## 11. Backup: Three Simple Rules
-[No speech. Show this slide only if the jury asks how the simple rules compare.]
-Key points: all rules save 10 percent, so only the stock part is different. The middle results are close, about 5.8 to 5.9 million TL. The bad case shows the risk: 2.6, 3.3 and 4.4 million TL. Safe-equal spending is the sure yearly spending that is worth the same as the risky plan: 1,021k, 1,018k and 1,014k TL.
+## 11. Backup: Why Our Advice Helps
+[No speech. Show this slide only if the jury asks why our advice is better than a simple rule.]
+Key points: this teacher started work late, at 35. So the retirement pay will be small. The simple rules save only 10 percent. With them, the family falls below its need in 92 to 100 percent of futures, for about 19 to 25 years. Our advice saves 30 percent and moves from stocks to bonds. The family falls below need in only 6 percent of futures. The pot at 65 is 9.3 million TL, not 3.5. For a normal family, like the teacher family in the demo, the simple rules are already fine, so the difference is small. Our advice helps most when a family is not like the average.
 
----
 ## Sözlük (sadece Bekir için)
 
 | İngilizce | Türkçe |
@@ -116,11 +116,18 @@ Key points: all rules save 10 percent, so only the stock part is different. The 
 | rule | kural |
 | search | arama (en iyi değeri deneyerek bulmak) |
 | seed (start number) | başlangıç sayısı, aynı sonucu tekrar almak için |
-| put the app online automatically | uygulamayı otomatik yayına almak (CD) |
-| due on | teslim tarihi |
 | safe-equal spending | riskli planla aynı değerdeki kesin harcama (CRRA kesinlik eşdeğeri) |
+| pot (at 65) | 65 yaşında biriken toplam para |
+| started work late / late start | işe geç başlamak |
+| falls below need | parası ihtiyacın altına düşer |
 | advisor | danışman hoca |
 | pull request (PR) | kod değişikliği isteği |
 | merge | ana koda birleştirmek |
 | checks / runs are green | testler geçti |
 | proof | kanıt |
+| minimum retirement pay | en düşük emekli aylığı |
+| pay steps | maaş kademeleri |
+| job loss / promotion | işsiz kalma / terfi |
+| health costs, surprise costs | sağlık giderleri, beklenmedik masraflar |
+| gold, foreign currency (dollars) | altın, döviz (dolar) |
+| risk level | risk seviyesi |
