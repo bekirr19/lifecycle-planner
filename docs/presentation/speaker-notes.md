@@ -64,27 +64,27 @@ Git, GitHub and Docker are our tools. The next slide shows the proof.
 
 ## 8. Git and CI/CD Evidence
 [Speaker: Ömer]
-Here is the proof from GitHub.
-Top left are our pull requests. We made 14, and 12 are now in the main code.
-Top right is GitHub Actions. The tests run on every change, and all 50 runs are green.
-Bottom left: we merge only when the checks are green.
-Bottom right is the app that works today.
+Here is the proof from GitHub and our tests.
+Top left are our pull requests. We made 15, and 14 are now merged into main.
+Top right is GitHub Actions. The tests run automatically on every change, and all 54 runs are green.
+Bottom left: PR #11 shows both backend and frontend checks passing before merge.
+Bottom right is our documented OpenAPI service and all 40 automatic tests passing locally.
 
 ## 9. Live Demo: This Year's Plan
 [Speaker: Ömer]
-Now the live demo. [Open the app.]
-I enter the teacher family. [Click Run.]
+Now the live demo. [Open http://127.0.0.1:8000/#/classic.]
+The teacher family is loaded at the top. Every change recalculates automatically.
 Here is the plan for this year. Save 53 thousand TL. That is about 4,400 TL a month.
-Keep 85 percent of the savings in stocks and 15 percent in bonds.
-The stock part gets smaller every year: 120 minus your age.
+Keep 85 percent of the savings in stocks and 15 percent in government bonds.
+The stock part gets smaller every year: 120 minus your age, from 85 percent now down to 55 percent at 65.
 At 65, the middle result is about 3.1 million TL. In a bad case, one in twenty, it is about 1.3 million TL.
-[Change the age to 50 and click Run.] Now there are fewer stocks, because retirement is closer.
+[Change the age to 50 — the card updates automatically.] Now there are fewer stocks, because retirement is closer.
 [If the app does not open, use the picture on this slide.]
 
 ## 10. Next Steps
 [Speaker: Ömer]
 These are our next steps.
-First, we will put the app online automatically. We will also test the advice on new random futures.
+First, we will put the app online automatically with Docker and CI/CD. We will also test more households and run sensitivity checks with different returns and pay.
 Second, our limits. There is no minimum retirement pay yet. The bond number is fixed. And the children's costs all stop at the same time.
 Third, our final report is due on 10 January.
 Thank you. We are ready for your questions.
