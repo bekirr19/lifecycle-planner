@@ -1,83 +1,126 @@
 # Speaker notes – Intermediate demo, 2 Dec 2026 (GTÜ template, ~6 min, B1 English)
 
-Bekir: slides 1, 2, 3, 5, 6 · Ömer: slides 4, 7, 8, 9 · Slide 10 is backup (no speech).
+Bekir: slides 1, 2, 3, 5, 6 · Ömer: slides 4, 7, 8, 9, 10 · Slide 11 is backup (no speech).
 
 ## 1. Lifecycle Financial Planning and Policy Optimisation Platform
 [Speaker: Bekir]
-Good morning, everyone. We are Bekir Göktepe and Ömer Fehmi Çakıcı, and our project is a lifecycle financial planning platform. Our advisor is Dr. Fatih Özhamaratlı.
-In short, we are building a tool that tells a Turkish family what to do with its money this year.
-I will start with our roles, what the program does and the model. Ömer will present the system, our engineering work and the live demo.
+Good morning, everyone. We are Bekir Göktepe and Ömer Fehmi Çakıcı. Our project is a lifecycle financial planning platform. Our advisor is Dr. Fatih Özhamaratlı.
+In short, we are building a tool that helps a Turkish family plan its money for this year.
+I will start, and then Ömer will show the system, our engineering work and the live demo.
 
 ## 2. Team and Roles
 [Speaker: Bekir]
-This slide shows how we divided the work.
-On the left is my part: the simulator and the model. I also wrote the sourced assumptions and the hand-checked tests.
-On the right is Ömer's part: the web app, the charts and the risk-adjusted score.
-We built the API and the GitHub workflow together.
+This slide shows who did what.
+On the left is my part: the simulator and the model. I also chose the numbers, found their sources and wrote the tests.
+On the right is Ömer's part: the web app, the charts and the risk score.
+We built the API and the GitHub setup together.
 
 ## 3. What the Program Does
 [Speaker: Bekir]
 Our program answers one question: what should a family do with its money this year?
-On the left is the input. The user enters age, pay, family and savings.
-Below it is the answer: how much to save, the split between stocks and government bonds, and the wealth at 65.
-On the right is our example household. A teacher, 35 years old. The spouse does not work, and they have two children.
-Net pay is about 1 million TL per year, and savings are 300 thousand TL. The family needs about 905 thousand TL per year to live, based on TÜİK data.
-Now Ömer will show how the system works end to end.
+On the left, the user enters age, pay, family and savings.
+Below that is the answer: how much to save, how much to put in stocks and bonds, and the money at 65.
+On the right is our example family. A teacher, 35 years old. The partner does not work, and they have two children.
+They earn about 1 million TL a year and need about 905 thousand TL to live. This need comes from TÜİK.
+Now Ömer will show how the whole system works.
 
 ## 4. End-to-End System
 [Speaker: Ömer]
-Thank you, Bekir. This slide shows the full system, and it works end to end.
+Thank you, Bekir. This slide shows the full system. It works from start to end.
 Follow the arrows from left to right.
-Step 1: the user fills a form in our React web app.
-Step 2: the app sends the data to our FastAPI service.
-Step 3: the service calls the Python simulator. The simulator runs 1,000 random futures.
-Step 4: the result comes back to the app: this year's plan, the charts and the score.
-Below are our quality checks: 40 automatic tests run on every pull request, and all runs so far are green.
+Step 1: the user fills a form in our web app.
+Step 2: the app sends the data to our API.
+Step 3: the API starts the simulator. The simulator tries 1,000 random futures.
+Step 4: the answer goes back to the app: this year's plan, the charts and the score.
+Below are our checks. I will show them on GitHub in a minute.
 Now Bekir will explain the model inside the simulator.
 
 ## 5. The Model: One Year
 [Speaker: Bekir]
-Thank you, Ömer. Inside the simulator, every year follows the same five steps.
-Step 1: income arrives. Pay grows with the career. After 65, the family gets a state pension.
-Step 2: a rule decides the spending. Spending never goes below the need.
-Step 3: the rest is invested in a stock fund and in government bonds.
-Step 4: we draw a random return. Step 5: we go to the next year.
-The box below shows this in one line. There is no borrowing.
+Thank you, Ömer. Inside the simulator, every year has the same five steps.
+Step 1: money comes in. Pay grows over time. After 65, the family gets retirement pay from the state.
+Step 2: a rule decides how much to spend. The family never spends less than it needs.
+Step 3: the rest goes into a stock fund and government bonds.
+Step 4: the market goes up or down. This is random.
+Step 5: we go to the next year.
+The box below shows this in one line. The family never borrows money.
 
-## 6. Assumptions with Sources
+## 6. Our Numbers and Their Sources
 [Speaker: Bekir]
-Every number in the model has a source, and this table shows them.
-Stocks have a real return of 4 percent and a volatility of 24 percent. This comes from a 2026 study on Borsa Istanbul.
-The safe asset is government bonds, DİBS, with a 2 percent real return. 
-The spending need comes from the TÜİK household saving rate of 14.3 percent. So a family spends about 86 percent of its pay.
-One limit: the bond return is fixed. We will test other values in the next iteration.
-Now Ömer will present our engineering work.
+Every number in our model has a source. This table shows them.
+Stocks: on average, they grow 4 percent a year more than prices. But they go up and down a lot. This is from a 2026 study on Borsa Istanbul.
+The safe choice is government bonds, DİBS. They grow 2 percent a year more than prices.
+From TÜİK, families save about 14 percent of their pay, so they spend about 86 percent.
+One limit: the bond number is fixed. We will try other numbers later.
+Now Ömer will show our engineering work.
 
 ## 7. What We Engineered
 [Speaker: Ömer]
-Thank you, Bekir. What did we build as engineers? There are three points.
-First, the design is modular. The simulator, the score, the API and the web app are separate parts, and we test each part on its own.
-Second, we check the code by hand. We solved two small examples on paper, and the code gives the same numbers. Other tests check the budget: no borrowing and no negative spending.
-Third, the results are fair and repeatable. All rules see the same 1,000 futures, and the same seed always gives the same result. A grid search finds this year's saving rate.
-Git, GitHub Actions and Docker are only our tools.
+Thank you, Bekir. What did we do as engineers? There are three points.
+First, the program has separate parts: the simulator, the score, the API and the web app. We test each part alone.
+Second, we checked the code by hand. We solved two small examples on paper, and the code gives the same numbers. 
+Third, the test is fair and gives the same result every time. All rules see the same 1,000 futures. A search finds the best saving amount for this year.
+Git, GitHub and Docker are our tools. The next slide shows the proof.
 
-## 8. Live Demo: This Year's Plan
+## 8. Git and CI/CD Evidence
+[Speaker: Ömer]
+Here is the proof from GitHub.
+Top left are our pull requests. We made 14, and 12 are now in the main code.
+Top right is GitHub Actions. The tests run on every change, and all 50 runs are green.
+Bottom left: we merge only when the checks are green.
+Bottom right is the app that works today.
+
+## 9. Live Demo: This Year's Plan
 [Speaker: Ömer]
 Now the live demo. [Open the app.]
-I choose the teacher family. At the top, I enter the age, the pay, the family and the savings. [Click Run.]
-Here is the plan for this year. Save 53 thousand TL, about 4,400 TL per month.
+I enter the teacher family. [Click Run.]
+Here is the plan for this year. Save 53 thousand TL. That is about 4,400 TL a month.
 Keep 85 percent of the savings in stocks and 15 percent in bonds.
-The stock share goes down each year, to 55 percent at 65. This is the rule "120 minus age".
+The stock part gets smaller every year: 120 minus your age.
 At 65, the middle result is about 3.1 million TL. In a bad case, one in twenty, it is about 1.3 million TL.
-[Change the age to 50 and click Run.] Now the stock share is lower, because retirement is closer.
-[If the app does not open, use the screenshot on this slide.]
+[Change the age to 50 and click Run.] Now there are fewer stocks, because retirement is closer.
+[If the app does not open, use the picture on this slide.]
 
-## 9. Next Steps
+## 10. Next Steps
 [Speaker: Ömer]
 These are our next steps.
-First, iteration 2. We will add automatic deployment and test the advice on new random futures. Second, our limits. There is no minimum pension yet, the bond return is fixed, and the children's costs all end at the same time. Third, the final report is due on 10 January.
+First, we will put the app online automatically. We will also test the advice on new random futures.
+Second, our limits. There is no minimum retirement pay yet. The bond number is fixed. And the children's costs all stop at the same time.
+Third, our final report is due on 10 January.
 Thank you. We are ready for your questions.
 
-## 10. Backup: Three Baseline Rules
+## 11. Backup: Three Simple Rules
 [No speech. Show this slide only if the jury asks how the simple rules compare.]
-Key points: all rules save 10 percent, so only the stock share differs. Medians are close, about 5.8 to 5.9 million TL. The bad case shows the risk: 2.6, 3.3 and 4.4 million TL. Certainty-equivalent spending: 1,021k, 1,018k and 1,014k TL.
+Key points: all rules save 10 percent, so only the stock part is different. The middle results are close, about 5.8 to 5.9 million TL. The bad case shows the risk: 2.6, 3.3 and 4.4 million TL. Safe-equal spending is the sure yearly spending that is worth the same as the risky plan: 1,021k, 1,018k and 1,014k TL.
+
+---
+## Sözlük (sadece Bekir için)
+
+| İngilizce | Türkçe |
+|---|---|
+| savings | birikim |
+| net pay | net maaş |
+| retirement pay (from the state) | emekli maaşı |
+| retirement | emeklilik |
+| government bonds (DİBS) | devlet tahvili |
+| stock fund | hisse senedi fonu |
+| above inflation | enflasyonun üstünde (reel) |
+| source | kaynak |
+| limit | sınır, eksik yön |
+| random futures | rastgele gelecek senaryoları |
+| simulator | simülatör (hesaplayan program) |
+| borrow | borç almak |
+| middle result | ortadaki sonuç (medyan) |
+| bad case, one in twenty | kötü senaryo, yirmide bir ihtimal |
+| partner | eş |
+| rule | kural |
+| search | arama (en iyi değeri deneyerek bulmak) |
+| seed (start number) | başlangıç sayısı, aynı sonucu tekrar almak için |
+| put the app online automatically | uygulamayı otomatik yayına almak (CD) |
+| due on | teslim tarihi |
+| safe-equal spending | riskli planla aynı değerdeki kesin harcama (CRRA kesinlik eşdeğeri) |
+| advisor | danışman hoca |
+| pull request (PR) | kod değişikliği isteği |
+| merge | ana koda birleştirmek |
+| checks / runs are green | testler geçti |
+| proof | kanıt |
