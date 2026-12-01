@@ -168,7 +168,7 @@ export function buildAssumptionRows(params: {
       unit: "per year (real)",
       source: isUnmodifiedPreset ? "review" : "user",
       basis: isUnmodifiedPreset
-        ? "Example: 85.7% of pay (TÜİK 2025 household saving rate 14.3%), split with the TÜİK equivalence scale (adult 1, spouse 0.5, child 0.3). Target used to measure shortfall, not a guaranteed floor."
+        ? "Example: 85.7% of pay (TÜİK 2025 household saving rate 14.3%), split with the TÜİK equivalence scale (adult 1, partner 0.5, child 0.3). Target used to measure shortfall, not a guaranteed floor."
         : "Target used to measure shortfall — not a guaranteed floor (borrowing is prohibited).",
     },
     {

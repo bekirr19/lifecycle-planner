@@ -173,6 +173,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
 
+### 01.12.2026 — Bekir — "Spouse" yerine "partner"
+- **Ne değişti:** Arayüzde görünen "spouse" metinleri "partner" oldu (öğretmen ailesi açıklaması, harcama ihtiyacı varsayım satırı). API alan adları ve kod yorumları aynı.
+- **Neden:** Bekir'in isteği, arayüzde tek terim.
+- **Dosyalar:** `lifecycle_sim/params.py`, `frontend/src/types.ts`, `frontend/src/format.ts`
+- **PR:** #12
+- **Açık kalan / dikkat:** yok
+
 ### 01.12.2026 — Bekir — Klasik arayüz sadeleştirildi
 - **Ne değişti:** Başlıktaki alt yazı ve "React + TypeScript…" etiketi kaldırıldı. Öneri kartında "bu aileye özel" vurgusu, büyük tasarruf oranı ve hisse payı kutusu; "How this was chosen" kaldırıldı (sunumda anlatılacak). Alttaki bölüm "Explore the fixed rules" başlığıyla açıklandı; grafikler numaralandı ve her birinin ne gösterdiği yazıldı; maaş senaryosu ve kural açıklamaları sade dille.
 - **Neden:** Bekir'in Chrome'daki incelemesi: her bölümün ne gösterdiği net olsun.
