@@ -173,6 +173,12 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
 
+### 01.12.2026 — Bekir — Sunum son hâli: konuşmacı sırası, Next Version ve yeni yedek slayt
+- **Ne değişti:** Önce Bekir (slayt 1–5), sonra Ömer (slayt 6–10) konuşuyor; "End-to-End System" slaytı 6. sıraya taşındı, geçiş cümleleri güncellendi. Slayt 10 "Next Version: A Better Simulation" oldu (6 kart: şimdi → sonra). Yedek slayt 11 "Why Our Advice Helps": 45 yaşında, işe 35'te başlamış öğretmen için önerimiz ile 3 sabit kural aynı 1.000 yeni senaryoda karşılaştırıldı. Ömer'in PR #16'daki görselleri, sayıları ve slayt 8–9 notları korundu.
+- **Neden:** Bekir'in isteği: blok halinde konuşma (önce Bekir, sonra Ömer); Next Steps'te ileriye dönük simülasyon iyileştirmeleri; önerimizin faydasını net gösteren yedek slayt.
+- **Dosyalar:** `docs/presentation/Lifecycle_Intermediate_Demo_GTU.pptx`, `docs/presentation/speaker-notes.md`, `docs/NOTLAR.md`
+- **Açık kalan / dikkat:** yok
+
 ### 01.12.2026 — Ömer — Sunum kanıt ekran görüntüleri ve Slayt 8–10 güncellendi
 - **Ne değişti:** Eski/imleçli uygulama ekran görüntüsü (`image5.jpg`) güncel `/#/classic` öneri kartı ve grafiğini tam gösteren temiz ekran görüntüsüyle (`11-app-this-year-plan.jpg`) değiştirildi. Slayt 8 sağ alt panele FastAPI OpenAPI (`/docs`) ve 40 otomatik test (`29 pytest + 11 vitest`) + Docker doğrulama görüntüsü (`12-tests-and-openapi.jpg`) eklendi; PR/CI sayıları güncellendi (`15 PR / 14 merged`, `54 CI run`). Slayt 10'daki "new random futures" maddesi fresh-path zaten çalıştığı için "more households and market scenarios" olarak düzeltildi. Yalnızca Ömer'in Slayt 8, 9, 10 konuşma notları güncellendi (Bekir'in slayt ve notlarına dokunulmadı).
 - **Neden:** Hocanın ara sunumda uçtan uca çalışan sistem ve somut DevOps/implementasyon kanıtları isteyen e-postası; eski SS'teki "spouse"/imleç ve nottaki olmayan "Click Run" düzeltmesi.
