@@ -1,5 +1,5 @@
 export type RuleId = "steady" | "age" | "cautious" | "custom";
-export type PayScenarioId = "grow" | "flat";
+export type PayScenarioId = "career" | "public" | "grow" | "flat";
 
 export interface Household {
   age: number;
@@ -97,6 +97,7 @@ export interface ExampleHousehold {
   name: string;
   description: string;
   household: Household;
+  pay_scenario: PayScenarioId;
 }
 
 export interface RuleMeta {
@@ -110,11 +111,11 @@ export const DEFAULT_HOUSEHOLD: Household = {
   age: 35,
   service_start_age: 23,
   retire_age: 65,
-  income: 1057,
+  income: 1041,
   partner_income: 0,
   wealth: 300,
-  spending_need: 750,
-  need_per_child: 100,
+  spending_need: 637,
+  need_per_child: 127,
   children: 2,
 };
 
@@ -122,8 +123,9 @@ export const FALLBACK_EXAMPLE: ExampleHousehold = {
   key: "teacher",
   name: "Teacher family",
   description:
-    "A teacher (grade 1/4), a partner who does not work, and two children aged 4 and 10.",
+    "A specialist teacher with 12 years of service (grade 5/2), a partner who does not work, and two children aged 4 and 10.",
   household: DEFAULT_HOUSEHOLD,
+  pay_scenario: "career",
 };
 
 export const RULE_ORDER: RuleId[] = ["steady", "age", "cautious", "custom"];
@@ -210,4 +212,107 @@ export interface RecommendResponse {
     n_paths: number;
     runtime_seconds: number;
   };
+}
+
+export type EvidenceKind = "law" | "published" | "assumption" | "input";
+
+export interface EvidenceParameter {
+  group: string;
+  name: string;
+  value: string;
+  kind: EvidenceKind;
+  why: string;
+  effect: string;
+  sources: string[];
+}
+
+/** Monthly TL, July-December 2026. */
+export interface TeacherPayRow {
+  years: number;
+  grade: number;
+  step: number;
+  title: string;
+  indicator_pay: number;
+  base_pay: number;
+  seniority_pay: number;
+  service_pay: number;
+  extra_pay: number;
+  title_pay: number;
+  gross: number;
+  deductions: number;
+  net: number;
+}
+
+export interface EvidenceResponse {
+  parameters: EvidenceParameter[];
+  sources: Record<string, { label: string; url: string }>;
+  teacher_scale: TeacherPayRow[];
+  teacher_scale_no_titles: TeacherPayRow[];
+  oecd_teacher_pay: Record<"0" | "10" | "15" | "top", number>;
+  public_by_age: { age: number; index: number }[];
+}
+
+export interface FutureRow {
+  age: number;
+  working: boolean;
+  start: number;
+  income: number;
+  need: number;
+  spend: number;
+  invested: number;
+  stock_share: number;
+  stock_return: number;
+  bond_return: number;
+  portfolio_return: number;
+  end: number;
+}
+
+export interface ExplainResponse {
+  career: {
+    age: number;
+    years: number;
+    pay: number;
+    pay_grow_1pct: number;
+    pay_flat: number;
+    grade?: number;
+    step?: number;
+    title?: string;
+  }[];
+  pension: {
+    service_years: number;
+    accrual: number;
+    pensionable_share: number;
+    average_pay: number;
+    pension: number;
+    last_pay: number;
+  };
+  theory: {
+    merton: number;
+    gamma: number;
+    ages: number[];
+    with_future_pay: number[];
+    ours: number[];
+    future_pay_value: number[];
+    savings_median: number[];
+  };
+  candidates: {
+    saving_rate: number;
+    glide_start: number;
+    certainty_equivalent: number;
+    share_paths_short: number;
+    chosen: boolean;
+  }[];
+  future: { path: number; rows: FutureRow[] };
+}
+
+export interface SensitivityRow {
+  group: string;
+  label: string;
+  change: string;
+  saving_rate: number;
+  glide_start: number;
+  stock_share: number;
+  save: number;
+  wealth_at_retirement: number;
+  share_short: number;
 }

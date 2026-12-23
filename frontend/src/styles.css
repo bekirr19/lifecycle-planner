@@ -920,3 +920,20 @@ footer {
   font-size: 0.8rem;
   color: var(--muted);
 }
+
+.action-link.strong {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.rules-more {
+  margin: 6px 0 0 13px;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.section-head a {
+  color: var(--accent);
+}

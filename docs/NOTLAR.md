@@ -2,7 +2,7 @@
 
 Bu dosya Bekir ile Ömer'in ortak defteri. Neler konuşuldu, hangi kararlar alındı, kim neyi değiştirdi, hepsi burada. Kodda bir değişiklik yapan herkes, PR'ını açmadan önce en alttaki **Çalışma günlüğü** bölümüne bir kayıt ekler (şablon aşağıda).
 
-Son güncelleme: 1 Aralık 2026 (Bekir, "Bu yılki planın" öneri kartı)
+Son güncelleme: 23 Aralık 2026 (Bekir, Research bölümü ve öğretmen kariyer maaşı)
 
 ---
 
@@ -16,6 +16,12 @@ Hoca önceki sunumu beğenmedi. İstediği şey şu:
 - **Emekliliğe yaklaştıkça risk azalsın** (yaşa göre azalan hisse payı, "glide path").
 - **Tüm hayatı simüle edip göstermek yerine:** kullanıcı bugünkü bilgilerini girer, **bu yıl için** öneri alır: ne kadar biriktirsin, ne kadarını riskliye, ne kadarını risksize koysun.
 - Sunum çerçevesi: **amaç, ne yaptık, ne çalışıyor.**
+
+**İkinci geri bildirim (16 Aralık 2026, Ömer görüştü)**
+- Arayüzde **şeffaflık**: bir değere tıklayınca nasıl oluştuğu ve arkasındaki teori görünsün.
+- Ayrı bir **araştırma bölümü**: formüller, kaynaklar, kuralları biz mi koyduk yoksa dayanağı mı var.
+- Öğretmen maaşı yalnızca enflasyonla ya da sabit %1 ile değil, **kariyer basamaklarıyla** artsın; bu konudaki araştırmalar bulunsun.
+- Merton (1969) ve Cocco, Gomes & Maenhout (2005) okunup anlaşılsın.
 
 ## 2. Mevcut durumla karşılaştırma (gap analizi)
 
@@ -46,11 +52,11 @@ Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak),
 | 6 | "Bu yıl ne yapmalısın" çıktısı | Bu yılki tasarruf (TL), riskli/risksiz dağılım (TL), emeklilikte beklenen birikim bandı | Guide: kural bugünkü yaş/gelir/servetle karar verir | Yayımlanmış (guide) | ✅ Uygulandı (Adım 13) |
 | 7 | Emeklilik geliri | min(%90, %2 × hizmet yılı) × %70 × kariyer ortalama maaşı | 5510 sayılı Kanun. **%70 bizim varsayımımız** (maaşın emekliliğe sayılan kısmı) | Yayımlanmış + Varsayım | Kodda (ilk sürümden beri) |
 | 8 | Emeklilik yaşı | Kullanıcı girer, örnekte 65 | SGK kuralları kontrol edilecek | Kullanıcı | Kodda (ilk sürümden beri) |
-| 9 | Maaş | Kullanıcı girer; örnek öğretmen 1/4, 1.057k TL/yıl | Gayriresmi hesaplayıcılar | Kullanıcı | Kodda (ilk sürümden beri) |
-| 10 | Maaş senaryoları | Reel %1 artış + %2 şok, ya da sabit | Guide: "a few documented scenarios" | Varsayım | Kodda (ilk sürümden beri) |
+| 9 | Maaş | Kullanıcı girer; örnek öğretmen 5/2, uzman, 12 yıl hizmet, 1.041k TL/yıl (eskiden 1/4 yazıyordu, 1/4 yaklaşık 24 yıl sürer) | `career.py`, 657 maaş formülü | Kullanıcı | Kodda (ilk sürümden beri) |
+| 10 | Maaş senaryoları | Öğretmen kariyeri (derece, kademe, uzman/başöğretmen), kamu çalışanı ortalaması, reel %1 artış, sabit | 657 ve 7417 sayılı kanunlar, kariyer basamakları yönetmeliği, OECD, Aktuğ (2017) | Yayımlanmış + Varsayım | ✅ Uygulandı (Adım 14) |
 | 11 | Skor | CRRA fayda, γ = 2, iskonto 0,97 | Guide: concave utility; Cocco, Gomes, Maenhout (2005) | Yayımlanmış + Varsayım | Kodda (PR #2, taslak) |
 | 12 | Emeklilikte çekim oranı | Birikimin yılda %4'ü | Bengen (1994), kaynak kontrol edilecek | Varsayım | Kodda (ilk sürümden beri) |
-| 13 | Harcama ihtiyacı | Kullanıcı girer. Örnek: maaşın %85,7'si (906k TL), TÜİK eşdeğer fert ölçeğiyle bölünür: yetişkinler 647k, çocuk başı 129k TL | TÜİK 2025 hanehalkı tasarruf oranı %14,3; eşdeğer fert ölçeği (1 / 0,5 / 0,3) | Kullanıcı | ✅ Uygulandı (PR #9) |
+| 13 | Harcama ihtiyacı | Kullanıcı girer. Örnek: maaşın %85,7'si (892k TL), TÜİK eşdeğer fert ölçeğiyle bölünür: yetişkinler 637k, çocuk başı 127k TL | TÜİK 2025 hanehalkı tasarruf oranı %14,3; eşdeğer fert ölçeği (1 / 0,5 / 0,3) | Kullanıcı | ✅ Uygulandı (PR #9) |
 | 14 | İhtiyaç koruması | Kural maaşın %X'ini biriktirir, ama o yılki harcamayı ihtiyacın altına düşürmez | Şartname kural ailesini bize bırakıyor | Varsayım (yöntem) | ✅ Uygulandı (PR #9) |
 
 **Kısa açıklamalar (sunumda sorulursa)**
@@ -131,6 +137,16 @@ Projenin başından bugüne sırasıyla. Her adımda ne yapıldığı, neden yap
 
 **Dikkat (sunumda sorulabilir):** Arama öğretmen ailesine temel kurallardan (%10) daha az, %5 tasarruf öneriyor. Sebebi model: iskonto 0,97 bugünkü harcamayı öne çekiyor, 5510 emekli aylığı maaşın ~%59'unu karşılıyor ve miras (bequest) ağırlığı 0. Daha yüksek tasarruf için γ, β ya da emeklilikte gelir hedefi hocayla konuşulmalı. İki memurlu aile maaş sabitken %15 tasarruf ve (80 − yaş)% hisse alıyor, yani öneri haneye göre değişiyor.
 
+**Adım 14: Research bölümü ve öğretmen kariyer maaşı (23 Aralık, Bekir).**
+- `lifecycle_sim/career.py`: öğretmen maaşı 657 formülüyle hesaplanıyor. 9/1'den başlıyor, her yıl bir kademe, cezasız her 8 yılda bir ek kademe, yaklaşık 24 yılda 1/4. Uzman 10. yılda, başöğretmen 20. yılda.
+- **Kontrol:** 1/1 brüt maaşı memurlar.net bordrosuyla aynı (86.847,67 TL, kıdem hariç). Kariyer boyu brüt artış unvanlarla %36, unvansız %13; OECD'nin Türkiye rakamı %29, yani ikisinin arasında.
+- **Research sayfası (`/#/research`):** formüller ailenin rakamlarıyla, maaş tablosu, teori, 35 kuralın hepsi, neyin öneriyi değiştirdiği, bir geleceğin yıl yıl dökümü ve her parametrenin kaynağı (kanun / yayın / bizim varsayımımız).
+- **"How?" düğmeleri:** klasik arayüzdeki öneri kartında her sayının formülünü açıyor.
+
+**Sonuç (öğretmen ailesi, kariyer maaşı):** öneri değişmedi: %5 tasarruf (52k TL), hisse (120 − yaş)%. 65 yaşında medyan birikim 3,1M TL. %1 varsayımıyla da neredeyse aynı çıkıyor, çünkü kariyer yolunda artış daha erken geliyor, sonra duruyor; %1 yolunda ise yavaş ama sürekli. Emekli aylığı artık geçmişteki daha düşük maaşları da sayıyor.
+
+**Hocaya anlatırken dikkat:** Merton formülü tek başına %17 hisse diyor, biz %85 diyoruz. Sebep: Merton'da maaş yok. Memur maaşı ve emekli aylığı güvenli bir varlık gibi sayılınca (Cocco, Gomes & Maenhout fikri) daha yüksek hisse payı mantıklı oluyor.
+
 ## 6. Sıradaki işler
 
 - [x] Model kararlarını onayla, sonra kodu güncelle (risksiz = devlet tahvili, TÜİK harcama ihtiyacı, eşit tasarruf oranı, ihtiyaç koruması) — Bekir (PR #9)
@@ -172,6 +188,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 23.12.2026 — Bekir — Research bölümü ve öğretmen kariyer maaşı
+- **Ne değişti:** Öğretmen maaşı derece, kademe ve uzman/başöğretmen unvanıyla artıyor; diğer kamu çalışanları için yaşa göre gelir yolu eklendi. Yeni `/#/research` sayfası ve öneri kartında "How?" düğmeleri. Yeni uçlar: `POST /explain`, `POST /sensitivity`, `GET /evidence`. Örnek öğretmen 1/4 yerine 5/2 uzman (1.041k TL), ihtiyaç 637k + 127k. Sayfalar arasında geçince girilen aile korunuyor.
+- **Neden:** Hocanın 16 Aralık geri bildirimi (şeffaflık, formüller, kaynaklar, meslekte ilerledikçe artan maaş).
+- **Dosyalar:** `lifecycle_sim/career.py`, `lifecycle_sim/explain.py`, `lifecycle_sim/evidence.py`, `lifecycle_sim/simulator.py`, `lifecycle_sim/params.py`, `api/main.py`, `frontend/src/research/`, `frontend/src/shared.ts`, `frontend/src/App.tsx`, `frontend/src/planner/PlannerPage.tsx`, `tests/test_career_and_explain.py`
+- **PR:** #17
+- **Açık kalan / dikkat:** Unvanların zamanında alındığı varsayılıyor. Yayımlanan net maaşlar bizimkinden en fazla %4 yüksek. 2 Aralık slaytlarındaki rakamlar eski örneğe ait. Yedek `web/index.html` güncellenmedi.
 
 ### 01.12.2026 — Ömer — Sunum kanıt ekran görüntüleri ve Slayt 8–10 güncellendi
 - **Ne değişti:** Eski/imleçli uygulama ekran görüntüsü (`image5.jpg`) güncel `/#/classic` öneri kartı ve grafiğini tam gösteren temiz ekran görüntüsüyle (`11-app-this-year-plan.jpg`) değiştirildi. Slayt 8 sağ alt panele FastAPI OpenAPI (`/docs`) ve 40 otomatik test (`29 pytest + 11 vitest`) + Docker doğrulama görüntüsü (`12-tests-and-openapi.jpg`) eklendi; PR/CI sayıları güncellendi (`15 PR / 14 merged`, `54 CI run`). Slayt 10'daki "new random futures" maddesi fresh-path zaten çalıştığı için "more households and market scenarios" olarak düzeltildi. Yalnızca Ömer'in Slayt 8, 9, 10 konuşma notları güncellendi (Bekir'in slayt ve notlarına dokunulmadı).

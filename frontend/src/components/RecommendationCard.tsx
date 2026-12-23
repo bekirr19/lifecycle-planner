@@ -8,6 +8,7 @@ import {
   formatPerMonth,
   formatYearlyMoney,
 } from "../format";
+import { How } from "../research/Explain";
 import { BASE_RULE_META, RecommendResponse } from "../types";
 
 interface RecommendationCardProps {
@@ -126,11 +127,17 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
 
       <div className="rec-rule">
         <div>
-          <span className="rec-label">Saving rate</span>
+          <span className="rec-label">
+            Saving rate
+            <How id="saving_rate" label="saving rate" />
+          </span>
           <strong>{pctRound(r.saving_rate)} of net pay</strong>
         </div>
         <div>
-          <span className="rec-label">Stock share</span>
+          <span className="rec-label">
+            Stock share
+            <How id="stock_share" label="stock share" />
+          </span>
           <strong>
             {equityPct}% now → {Math.round(r.equity_at_retirement * 100)}% at {ret.age}
           </strong>
@@ -144,7 +151,10 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
 
       <div className="rec-tiles">
         <div className="rec-tile">
-          <span className="rec-label">{retiring ? "Withdraw this year" : "Save this year"}</span>
+          <span className="rec-label">
+            {retiring ? "Withdraw this year" : "Save this year"}
+            <How id="save" label={retiring ? "withdraw this year" : "save this year"} />
+          </span>
           <strong>{formatYearlyMoney(Math.abs(p.save))}</strong>
           <small>
             {retiring
@@ -153,17 +163,26 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
           </small>
         </div>
         <div className="rec-tile">
-          <span className="rec-label">Spend this year</span>
+          <span className="rec-label">
+            Spend this year
+            <How id="spend" label="spend this year" />
+          </span>
           <strong>{formatYearlyMoney(p.spend)}</strong>
           <small>Need this year: {formatYearlyMoney(p.need)}</small>
         </div>
         <div className="rec-tile risky">
-          <span className="rec-label">Stock fund (BIST 100) · risky</span>
+          <span className="rec-label">
+            Stock fund (BIST 100) · risky
+            <How id="stocks" label="money in stocks" />
+          </span>
           <strong>{formatYearlyMoney(p.equity)}</strong>
           <small>{equityPct}% of your {formatYearlyMoney(p.savings_after)} savings</small>
         </div>
         <div className="rec-tile safe">
-          <span className="rec-label">Government bonds (DİBS) · risk-free</span>
+          <span className="rec-label">
+            Bonds (DİBS) · low risk
+            <How id="bonds" label="money in bonds" />
+          </span>
           <strong>{formatYearlyMoney(p.bonds)}</strong>
           <small>{100 - equityPct}% of your savings</small>
         </div>
@@ -182,7 +201,10 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
 
       <div className="rec-body">
         <div className="rec-outlook">
-          <h3>If you keep this up</h3>
+          <h3>
+            If you keep this up
+            {!retiring && <How id="retirement" label={`savings at ${ret.age}`} />}
+          </h3>
           {retiring ? (
             <p className="rec-big">
               Median savings at {rec.bands.ages[rec.bands.ages.length - 1]}:{" "}
@@ -201,6 +223,7 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
           <p className="rec-short">
             Chance of falling below your spending need in some year:{" "}
             <b>{formatPct(recSummary.share_paths_short)}</b>
+            <How id="shortfall" label="chance of falling short" />
           </p>
           <p className="rec-caption">
             Chart: this family's savings by age if it follows the plan. Line: a typical future.
@@ -226,7 +249,10 @@ export function RecommendationCard({ rec, loading, error, dark }: Recommendation
                   <th>Median at {ret.age}</th>
                   <th>Bad case (5%)</th>
                   <th>Falls short</th>
-                  <th>CRRA equiv. spending</th>
+                  <th>
+                    CRRA equiv. spending
+                    <How id="equivalent" label="CRRA equivalent spending" />
+                  </th>
                 </tr>
               </thead>
               <tbody>

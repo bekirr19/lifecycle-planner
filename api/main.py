@@ -17,7 +17,12 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 
 from lifecycle_sim import (
-    BASELINES, EXAMPLE_HOUSEHOLDS, PAY_FLAT, PAY_GROWS, Household, Market, Rule, draw_futures, simulate, summarize,
+    BASELINES, EXAMPLE_HOUSEHOLDS, EXAMPLE_PAY_SCENARIO, PAY_SCENARIOS, Household, Market, Rule, draw_futures, simulate, summarize,
+)
+from lifecycle_sim.career import public_index
+from lifecycle_sim.evidence import OECD_TEACHER_PAY, PARAMETERS, SOURCES
+from lifecycle_sim.explain import (
+    career_table, one_future, pension_steps, sensitivity, teacher_scale, theory_shares,
 )
 from lifecycle_sim.recommend import MAX_SHORT_SHARE, SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, fresh_seed, recommend
 from lifecycle_sim.score import DEFAULT_SCORE_CONFIG, score_result
@@ -27,6 +32,8 @@ MARKET = Market()
 ROOT_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT_DIR / "web"
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
+
+PayScenarioKey = Literal["career", "public", "grow", "flat"]
 
 app = FastAPI(title="Lifecycle simulator", version="0.1.0",
               description="Compares saving rules for a household on the same simulated futures.")
@@ -38,11 +45,11 @@ class HouseholdIn(BaseModel):
     age: int = Field(35, ge=18, le=70, description="Current age, years")
     service_start_age: int = Field(23, ge=16, le=70, description="Age when pension-counted work started")
     retire_age: int = Field(65, ge=40, le=80, description="Planned retirement age")
-    income: float = Field(1057, ge=0, description="Own net pay, thousand TL per year")
+    income: float = Field(1041, ge=0, description="Own net pay, thousand TL per year")
     partner_income: float = Field(0, ge=0, description="Partner net pay, thousand TL per year")
     wealth: float = Field(300, ge=0, description="Savings today, thousand TL")
-    spending_need: float = Field(647, ge=0, description="Yearly spending need, thousand TL")
-    need_per_child: float = Field(129, ge=0, description="Extra yearly need per child, thousand TL")
+    spending_need: float = Field(637, ge=0, description="Yearly spending need, thousand TL")
+    need_per_child: float = Field(127, ge=0, description="Extra yearly need per child, thousand TL")
     children: int = Field(2, ge=0, le=8)
 
     @model_validator(mode="after")
@@ -63,7 +70,7 @@ class RuleIn(BaseModel):
 class SimulateIn(BaseModel):
     household: HouseholdIn = HouseholdIn()
     custom_rule: RuleIn = RuleIn()
-    pay_scenario: Literal["grow", "flat"] = "grow"
+    pay_scenario: PayScenarioKey = "grow"
     seed: int = Field(2026, ge=0)
     n_paths: int = Field(1000, ge=10, le=5000)
 
@@ -111,7 +118,7 @@ def _bands(h: Household, rule: Rule, pay, fut) -> dict:
 def run_simulation(req: SimulateIn) -> dict:
     """Run the three baseline rules and the custom rule on the same futures."""
     h = Household(**req.household.model_dump())
-    pay = PAY_FLAT if req.pay_scenario == "flat" else PAY_GROWS
+    pay = PAY_SCENARIOS[req.pay_scenario]
     fut = futures_for(req.seed, req.n_paths)
     c = req.custom_rule
     rules = dict(BASELINES)
@@ -128,14 +135,14 @@ def run_simulation(req: SimulateIn) -> dict:
 
 class RecommendIn(BaseModel):
     household: HouseholdIn = HouseholdIn()
-    pay_scenario: Literal["grow", "flat"] = "grow"
+    pay_scenario: PayScenarioKey = "grow"
     seed: int = Field(2026, ge=0)
     n_paths: int = Field(1000, ge=10, le=5000)
 
 
 @lru_cache(maxsize=64)
 def _recommend_cached(h: Household, pay_key: str, seed: int, n_paths: int) -> dict:
-    pay = PAY_FLAT if pay_key == "flat" else PAY_GROWS
+    pay = PAY_SCENARIOS[pay_key]
     rec = recommend(h, MARKET, pay, futures_for(seed, n_paths))
     fseed = fresh_seed(seed)
     fresh = futures_for(fseed, n_paths)
@@ -187,10 +194,63 @@ def recommend_this_year(req: RecommendIn) -> dict:
     return _recommend_cached(h, req.pay_scenario, req.seed, req.n_paths)
 
 
+class ExplainIn(RecommendIn):
+    path: int = Field(0, ge=0, description="Which simulated future to show year by year")
+
+
+@app.post("/explain")
+def explain(req: ExplainIn) -> dict:
+    """The steps behind this household's advice: pay path, pension, theory, all tested rules
+    and one simulated future year by year."""
+    if req.path >= req.n_paths:
+        raise HTTPException(status_code=422, detail="path must be below n_paths")
+    h = Household(**req.household.model_dump())
+    pay = PAY_SCENARIOS[req.pay_scenario]
+    fut = futures_for(req.seed, req.n_paths)
+    rec = recommend(h, MARKET, pay, fut)
+    fresh = futures_for(fresh_seed(req.seed), req.n_paths)
+    return {
+        "career": career_table(h, pay),
+        "pension": pension_steps(h, MARKET, pay),
+        "theory": theory_shares(h, rec.rule, MARKET, pay, fresh, DEFAULT_SCORE_CONFIG.gamma),
+        "candidates": [{"saving_rate": c.rule.saving_rate, "glide_start": c.rule.glide_start,
+                        "certainty_equivalent": c.certainty_equivalent,
+                        "share_paths_short": c.share_paths_short,
+                        "chosen": (c.rule.saving_rate, c.rule.glide_start)
+                        == (rec.rule.saving_rate, rec.rule.glide_start)}
+                       for c in rec.search.candidates],
+        "future": {"path": req.path, "rows": one_future(h, rec.rule, MARKET, pay, fresh, req.path)},
+    }
+
+
+@lru_cache(maxsize=32)
+def _sensitivity_cached(h: Household, pay_key: str, seed: int, n_paths: int) -> list:
+    return sensitivity(h, MARKET, PAY_SCENARIOS[pay_key], seed, n_paths, MAX_YEARS)
+
+
+@app.post("/sensitivity")
+def run_sensitivity(req: RecommendIn) -> dict:
+    """Rerun the search with one assumption changed at a time (takes about a second)."""
+    h = Household(**req.household.model_dump())
+    return {"rows": _sensitivity_cached(h, req.pay_scenario, req.seed, req.n_paths)}
+
+
+@app.get("/evidence")
+def evidence() -> dict:
+    """Every parameter with who decided it and its source, plus the teacher pay table."""
+    return {
+        "parameters": PARAMETERS, "sources": SOURCES,
+        "teacher_scale": teacher_scale(), "teacher_scale_no_titles": teacher_scale(titles=False),
+        "oecd_teacher_pay": OECD_TEACHER_PAY,
+        "public_by_age": [{"age": a, "index": public_index(a)} for a in range(22, 66)],
+    }
+
+
 @app.get("/households")
 def example_households() -> dict:
     """Example households the interface can load. Synthetic, with sourced pay figures."""
-    return {key: {"name": name, "description": desc, "household": asdict(h)}
+    return {key: {"name": name, "description": desc, "household": asdict(h),
+                  "pay_scenario": EXAMPLE_PAY_SCENARIO[key]}
             for key, (name, desc, h) in EXAMPLE_HOUSEHOLDS.items()}
 
 

@@ -727,3 +727,8 @@ body.np-body {
 .np .np-table td {
   vertical-align: middle;
 }
+
+.np-hint a,
+.np-placeholder a {
+  color: var(--np-accent);
+}

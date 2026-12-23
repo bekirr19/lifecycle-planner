@@ -62,6 +62,7 @@ describe("dynamic assumption attribution", () => {
     key: "dual",
     name: "Two civil servants",
     description: "Dual-earner civil servant household.",
+    pay_scenario: "public",
     household: {
       age: 30,
       service_start_age: 23,
@@ -114,8 +115,8 @@ describe("dynamic assumption attribution", () => {
 });
 
 describe("monthly pay conversion", () => {
-  it("shows the teacher's yearly pay as about 88k a month", () => {
-    expect(yearlyToMonthly(1057)).toBe(88.1);
+  it("shows the teacher's yearly pay as about 87k a month", () => {
+    expect(yearlyToMonthly(1041)).toBe(86.8);
   });
   it("turns a monthly entry back into a yearly amount for the API", () => {
     expect(monthlyToYearly(88)).toBe(1056);

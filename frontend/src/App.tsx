@@ -14,6 +14,8 @@ import {
   SourceKind,
   yearlyToMonthly,
 } from "./format";
+import { ExplainProvider } from "./research/Explain";
+import { loadShared, PAY_SCENARIOS, saveShared } from "./shared";
 import {
   BASE_RULE_META,
   CustomRuleParams,
@@ -47,11 +49,15 @@ export function App() {
     window.matchMedia?.("(prefers-color-scheme: dark)").matches
   );
   const [examples, setExamples] = useState<ExampleHousehold[]>([FALLBACK_EXAMPLE]);
-  const [activePresetKey, setActivePresetKey] = useState<string>("teacher");
-  const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);
+  const [activePresetKey, setActivePresetKey] = useState<string>(() => loadShared()?.presetKey ?? "teacher");
+  const [household, setHousehold] = useState<Household>(
+    () => loadShared()?.household ?? DEFAULT_HOUSEHOLD
+  );
   const [selectedRule, setSelectedRule] = useState<RuleId>("steady");
   const [customRule, setCustomRule] = useState<CustomRuleParams>(INITIAL_CUSTOM_RULE);
-  const [payScenario, setPayScenario] = useState<PayScenarioId>("grow");
+  const [payScenario, setPayScenario] = useState<PayScenarioId>(
+    () => loadShared()?.payScenario ?? "career"
+  );
   const [seed, setSeed] = useState<number>(2026);
   const [nPaths, setNPaths] = useState<number>(1000);
   const [data, setData] = useState<SimulateResponse | null>(null);
@@ -73,13 +79,20 @@ export function App() {
     void fetchExampleHouseholds().then((list) => {
       if (!active) return;
       setExamples(list);
+      if (loadShared()) return; // keep the family the user was looking at
       setActivePresetKey(list[0].key);
       setHousehold(list[0].household);
+      setPayScenario(list[0].pay_scenario);
     });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(
+    () => saveShared({ household, payScenario, presetKey: activePresetKey }),
+    [household, payScenario, activePresetKey]
+  );
 
   const validationError = useMemo(() => validateHousehold(household), [household]);
 
@@ -167,6 +180,7 @@ export function App() {
   function selectPreset(preset: ExampleHousehold) {
     setActivePresetKey(preset.key);
     setHousehold({ ...preset.household });
+    setPayScenario(preset.pay_scenario);
   }
 
   function updateHouseholdField<K extends keyof Household>(key: K, raw: string) {
@@ -524,6 +538,9 @@ export function App() {
           <div className="brand">Lifecycle Planner</div>
         </div>
         <div className="top-actions">
+          <a className="action-link strong" href="#/research">
+            Research: how it works
+          </a>
           <a className="action-link" href="#/">
             New design
           </a>
@@ -677,12 +694,14 @@ export function App() {
         </p>
       </section>
 
-      <RecommendationCard
-        rec={validationError ? null : rec}
-        loading={recLoading}
-        error={validationError ?? recError}
-        dark={dark}
-      />
+      <ExplainProvider data={rec && !validationError ? { rec, household, payScenario } : null}>
+        <RecommendationCard
+          rec={validationError ? null : rec}
+          loading={recLoading}
+          error={validationError ?? recError}
+          dark={dark}
+        />
+      </ExplainProvider>
 
       <div className="explore-head">
         <h2>Explore the fixed rules</h2>
@@ -784,32 +803,24 @@ export function App() {
 
           <fieldset className="rule-list" style={{ marginTop: 24 }}>
             <legend className="legend-heading">How will pay change until retirement?</legend>
-            <label className={payScenario === "grow" ? "rule on" : "rule"}>
-              <input
-                type="radio"
-                name="pay_scenario"
-                value="grow"
-                checked={payScenario === "grow"}
-                onChange={() => setPayScenario("grow")}
-              />
-              <span>
-                <b>Pay rises with promotions</b>
-                <small>1% a year above inflation, with small random ups and downs.</small>
-              </span>
-            </label>
-            <label className={payScenario === "flat" ? "rule on" : "rule"}>
-              <input
-                type="radio"
-                name="pay_scenario"
-                value="flat"
-                checked={payScenario === "flat"}
-                onChange={() => setPayScenario("flat")}
-              />
-              <span>
-                <b>Pay only keeps up with inflation</b>
-                <small>Same buying power every year until retirement, no surprises.</small>
-              </span>
-            </label>
+            {PAY_SCENARIOS.map((opt) => (
+              <label key={opt.id} className={payScenario === opt.id ? "rule on" : "rule"}>
+                <input
+                  type="radio"
+                  name="pay_scenario"
+                  value={opt.id}
+                  checked={payScenario === opt.id}
+                  onChange={() => setPayScenario(opt.id)}
+                />
+                <span>
+                  <b>{opt.name}</b>
+                  <small>{opt.desc}</small>
+                </span>
+              </label>
+            ))}
+            <a className="rules-more" href="#/research/pay">
+              Where these pay paths come from
+            </a>
           </fieldset>
 
           <div className="sim-controls">
@@ -1071,7 +1082,8 @@ export function App() {
               <h2>What this rests on</h2>
               <p>
                 Every parameter used by the simulator — separating your inputs, published /
-                calculator figures, and assumptions flagged for advisor review.
+                calculator figures, and assumptions flagged for advisor review.{" "}
+                <a href="#/research/sources">Full list with reasons and sources</a>
               </p>
             </div>
             <div className="tab-group" role="group" aria-label="Filter assumptions by source">

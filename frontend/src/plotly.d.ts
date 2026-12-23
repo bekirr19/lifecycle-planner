@@ -11,6 +11,7 @@ declare module "plotly.js-basic-dist-min" {
       color?: string;
       width?: number;
       dash?: "solid" | "dash" | "dot" | "dashdot";
+      shape?: "linear" | "hv";
     };
     marker?: {
       color?: string;

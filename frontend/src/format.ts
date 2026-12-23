@@ -75,6 +75,15 @@ export function householdsMatch(a: Household, b: Household): boolean {
   );
 }
 
+const PAY_BASIS: Record<PayScenarioId, string> = {
+  career:
+    "Law 657 grades and steps plus specialist (10 years) and head teacher (20 years) pay, with 2% random yearly surprises. Details: Research page.",
+  public:
+    "Income by age of public-sector graduates in Türkiye (Aktuğ 2017), with 2% random yearly surprises. Details: Research page.",
+  grow: "Real pay grows 1% a year (our first, simpler assumption), with 2% random yearly surprises.",
+  flat: "Real pay stays constant until retirement, with no random surprises.",
+};
+
 export function buildAssumptionRows(params: {
   household: Household;
   activePreset: ExampleHousehold | null;
@@ -102,7 +111,11 @@ export function buildAssumptionRows(params: {
   const pensionAccrual = Math.min(mk.accrual_cap, mk.accrual * serviceYears);
 
   const ownPayBasis = isUnmodifiedPreset
-    ? `${activePreset.name} preset — July 2026 net pay from unofficial civil-servant calculators.`
+    ? `${activePreset.name} preset — July 2026 net pay (${
+        activePreset.key === "teacher"
+          ? "Law 657 pay table, grade 5/2, specialist teacher, plus family allowance"
+          : "unofficial civil-servant calculators"
+      }).`
     : "Custom value entered by user.";
 
   const partnerPayBasis = isUnmodifiedPreset
@@ -180,14 +193,12 @@ export function buildAssumptionRows(params: {
         "All children's extra costs end together after the child-cost horizon (documented simplification).",
     },
     {
-      parameter: "Pay scenario",
+      parameter: "Pay path",
       value: payScenario.name,
       unit: `growth ${formatPct(payScenario.real_growth)}, shock ${formatPct(payScenario.shock_vol)}`,
       source: "review",
       basis:
-        payScenarioId === "flat"
-          ? "Real pay stays constant until retirement with zero random pay shocks."
-          : "Real pay grows 1%/yr (grade/step promotions) with 2% transitory yearly log-normal shocks.",
+        PAY_BASIS[payScenarioId],
     },
     {
       parameter: "Pension accrual rule",

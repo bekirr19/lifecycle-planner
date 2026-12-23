@@ -1,9 +1,13 @@
 import {
+  EvidenceResponse,
+  ExplainResponse,
   ExampleHousehold,
   FALLBACK_EXAMPLE,
   Household,
+  PayScenarioId,
   RecommendRequest,
   RecommendResponse,
+  SensitivityRow,
   SimulateRequest,
   SimulateResponse,
 } from "./types";
@@ -80,6 +84,28 @@ export function fetchRecommendation(
   return postJson<RecommendResponse>("/recommend", req, signal);
 }
 
+/** The steps behind the advice: pay path, pension, theory, tested rules, one future by year. */
+export function fetchExplain(
+  req: RecommendRequest & { path: number },
+  signal?: AbortSignal
+): Promise<ExplainResponse> {
+  return postJson<ExplainResponse>("/explain", req, signal);
+}
+
+/** The same search with one assumption changed at a time. */
+export function fetchSensitivity(
+  req: RecommendRequest,
+  signal?: AbortSignal
+): Promise<{ rows: SensitivityRow[] }> {
+  return postJson("/sensitivity", req, signal);
+}
+
+export async function fetchEvidence(): Promise<EvidenceResponse> {
+  const res = await fetch(`${API_BASE}/evidence`);
+  if (!res.ok) throw new Error(`Simulator returned HTTP ${res.status}`);
+  return (await res.json()) as EvidenceResponse;
+}
+
 export async function fetchExampleHouseholds(): Promise<ExampleHousehold[]> {
   try {
     const res = await fetch(`${API_BASE}/households`);
@@ -88,13 +114,14 @@ export async function fetchExampleHouseholds(): Promise<ExampleHousehold[]> {
     }
     const raw = (await res.json()) as Record<
       string,
-      { name: string; description: string; household: Household }
+      { name: string; description: string; household: Household; pay_scenario: PayScenarioId }
     >;
     const list = Object.entries(raw).map(([key, item]) => ({
       key,
       name: item.name,
       description: item.description,
       household: item.household,
+      pay_scenario: item.pay_scenario,
     }));
     return list.length > 0 ? list : [FALLBACK_EXAMPLE];
   } catch {

@@ -10,7 +10,7 @@ All amounts are in **thousands of TL per year, in November 2026 money (real term
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                  # 14 tests (simulator + API)
+python -m pytest -q                  # simulator, career path and API
 python run_demo.py                   # comparison table in the terminal
 uvicorn api.main:app --reload        # start the API and the interface
 ```
@@ -20,13 +20,18 @@ Once the API is running:
 - **API documentation (OpenAPI):** http://127.0.0.1:8000/docs
 - **Example households:** `GET /households`
 - **This year's plan:** `POST /recommend` takes the household, pay scenario, seed and number of paths. It tries 35 glide-path rules (save 0–30% of pay, stock share (80…120 − age)%, withdraw 4% after retiring) on the same futures, keeps those that fall below need in at most 5% of futures, picks the highest CRRA score, and re-tests it and the three baselines on fresh futures. It returns this year's saving, spending, stock-fund and bond amounts, the retirement savings range and the comparison. The classic interface (`/#/classic`) shows it as the "Your plan for this year" card.
-- **Endpoint:** `POST /simulate` takes the household, your own rule, the pay scenario (`grow`/`flat`), the seed and the number of paths. It returns percentile bands, median spending, need, shortfall share by age and summary measures for all four rules.
+- **Research page:** http://127.0.0.1:8000/#/research shows the formulas with the family's own numbers, the teacher pay table, the theory, all tested rules, what changes the advice, one future year by year, and the source of every parameter. In the classic interface, "How?" next to a number opens its formula.
+- **Behind the numbers:** `POST /explain` (pay path, pension steps, theory shares, all 35 rules, one future), `POST /sensitivity` (the search with one assumption changed at a time) and `GET /evidence` (parameters, sources and the teacher pay table).
+- **Endpoint:** `POST /simulate` takes the household, your own rule, the pay scenario (`career`/`public`/`grow`/`flat`), the seed and the number of paths. It returns percentile bands, median spending, need, shortfall share by age and summary measures for all four rules.
 
 ## Files
 
 | File | Contents |
 |---|---|
 | `lifecycle_sim/params.py` | Household inputs, market assumptions and pay scenarios, with sources |
+| `lifecycle_sim/career.py` | Teacher pay by grade, step and career title, and income by age of public-sector graduates |
+| `lifecycle_sim/explain.py` | The steps behind a household's advice, for the Research page |
+| `lifecycle_sim/evidence.py` | Every parameter: who decided it, why, and its source |
 | `lifecycle_sim/rules.py` | Rules (saving rate, stock share, withdrawal rate) and the three baselines |
 | `lifecycle_sim/futures.py` | Random futures from a fixed seed, plus fixed futures for hand-checked examples |
 | `lifecycle_sim/simulator.py` | The budget equation run year by year, and the summary measures |
@@ -75,8 +80,10 @@ Pension: 32 years × 2% = 64%, times 70% = 44.8% of average pay 100 = 44.8. Year
 | Pension accrual | 2% per year, max 90% | Law 5510 (memurlar.net) |
 | Share of pay counted toward pension | 70% | Assumption |
 | Retirement age | 65 | Assumption, to check against SGK rules |
-| Pay | 1,057k TL/year | Teacher 1/4, July 2026 net pay plus family allowance (unofficial calculators) |
-| Real pay growth / pay shock | 1% / 2% | Assumption ("Pay grows" scenario). Both 0 in "Pay stays the same" |
+| Pay | 1,041k TL/year | Teacher 5/2 with 12 years of service and the specialist title: 82,023 TL net a month from `career.py`, plus 4,763 TL family allowance |
+| Teacher pay path (`career`) | Grade 9/1 to 1/4 in 24 years, specialist after 10, head teacher after 20 | Laws 657 and 7417, career steps regulation. Gross pay matches a published payslip (memurlar.net). +36% gross at the top; OECD says +29% |
+| Other public jobs (`public`) | +69% from age 22 to 57 | Aktuğ (2017), table 3. Compares people of different ages, not one person over time |
+| Real pay growth / pay shock | 1% / 2% | Assumption (`grow`). `career` and `public` have the 2% shock too; `flat` has neither |
 | Spending need | 85.7% of pay, split by the TÜİK equivalence scale (adult 1, spouse 0.5, child 0.3) | TÜİK 2025 household saving rate 14.3% (Kurumsal Sektör Hesapları) |
 | Savings, child-cost years | 300k, 15 years | Example values |
 | Need protection | While working, a rule never saves so much that spending falls below that year's need | Our rule-family choice |
@@ -86,19 +93,21 @@ Pension: 32 years × 2% = 64%, times 70% = 44.8% of average pay 100 = 44.8. Year
 
 | | Teacher family | Two civil servants |
 |---|---|---|
-| Who | Teacher 1/4, spouse not working, 2 children (4 and 10) | Memur 9/1 and nurse 5/1, both working, 1 child (2) |
+| Who | Teacher 5/2 (specialist), spouse not working, 2 children (4 and 10) | Memur 9/1 and nurse 5/1, both working, 1 child (2) |
 | Age / started work / retires | 35 / 23 / 65 | 30 / 23 / 65 |
-| Net pay, thousand TL a year | 1,057 (83,290 + 4,763 family allowance, ×12) | 886 (73,070 + 788 child allowance, ×12) and 1,019 (84,880 ×12) |
-| Savings / spending need / per child | 300 / 647 / 129 | 150 / 1,361 / 272 |
+| Net pay, thousand TL a year | 1,041 (82,023 + 4,763 family allowance, ×12) | 886 (73,070 + 788 child allowance, ×12) and 1,019 (84,880 ×12) |
+| Savings / spending need / per child | 300 / 637 / 127 | 150 / 1,361 / 272 |
 
-Pay figures are July 2026 net amounts from unofficial calculators (gulsun.av.tr, ayboga.av.tr). Savings and spending needs are example values. The dual-earner pension uses one service history for the whole household, which is a simplification.
+The teacher's pay comes from `career.py`; the other pay figures are July 2026 net amounts from unofficial calculators (gulsun.av.tr, ayboga.av.tr). Savings and spending needs are example values. The dual-earner pension uses one service history for the whole household, which is a simplification.
 
 ## Known limits
 
 - Both children's costs end at the same time.
 - There is no minimum pension.
 - The government bond return is fixed and carries no inflation risk.
-- There is no score function or rule search yet; those are in the final scope.
+- Teacher pay leaves out higher income-tax brackets late in the year, extra lessons, and penalties. Published net figures are up to 4% higher.
+- The specialist and head teacher titles are assumed to come on time. The Research page shows the advice without them.
+- In the second example, grades 9/1 and 5/1 do not match 7 years of service exactly. Only the pay level is used.
 
 ## AI assistance
 

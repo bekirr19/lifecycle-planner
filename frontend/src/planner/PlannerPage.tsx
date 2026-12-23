@@ -3,6 +3,7 @@ import { PlotlyLayout, PlotlyTrace } from "plotly.js-basic-dist-min";
 import { fetchExampleHouseholds, runSimulation, validateHousehold } from "../api";
 import { PlotlyChart } from "../components/PlotlyChart";
 import { formatPct, householdsMatch, monthlyToYearly, yearlyToMonthly } from "../format";
+import { loadShared, PAY_SCENARIOS, saveShared } from "../shared";
 import {
   BASE_RULE_META,
   CustomRuleParams,
@@ -87,11 +88,15 @@ function NumField({ label, value, onChange, suffix, step = 1, min = 0, max, hint
 export function PlannerPage() {
   const [dark, setDark] = useState<boolean>(readTheme);
   const [examples, setExamples] = useState<ExampleHousehold[]>([FALLBACK_EXAMPLE]);
-  const [presetKey, setPresetKey] = useState<string>("teacher");
-  const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);
+  const [presetKey, setPresetKey] = useState<string>(() => loadShared()?.presetKey ?? "teacher");
+  const [household, setHousehold] = useState<Household>(
+    () => loadShared()?.household ?? DEFAULT_HOUSEHOLD
+  );
   const [rule, setRule] = useState<RuleId>("age");
   const [customRule, setCustomRule] = useState<CustomRuleParams>(INITIAL_CUSTOM_RULE);
-  const [payScenario, setPayScenario] = useState<PayScenarioId>("grow");
+  const [payScenario, setPayScenario] = useState<PayScenarioId>(
+    () => loadShared()?.payScenario ?? "career"
+  );
   const [data, setData] = useState<SimulateResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,13 +116,20 @@ export function PlannerPage() {
     void fetchExampleHouseholds().then((list) => {
       if (!active) return;
       setExamples(list);
+      if (loadShared()) return; // keep the family the user was looking at
       setPresetKey(list[0].key);
       setHousehold(list[0].household);
+      setPayScenario(list[0].pay_scenario);
     });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(
+    () => saveShared({ household, payScenario, presetKey }),
+    [household, payScenario, presetKey]
+  );
 
   const validationError = useMemo(() => validateHousehold(household), [household]);
 
@@ -340,6 +352,12 @@ export function PlannerPage() {
           </div>
         </div>
         <nav className="np-nav">
+          <a className="np-btn np-btn-outline" href="#/classic">
+            This year's plan
+          </a>
+          <a className="np-btn np-btn-outline" href="#/research">
+            Research: how it works
+          </a>
           <button
             type="button"
             className="np-btn np-btn-outline"
@@ -369,6 +387,7 @@ export function PlannerPage() {
                 onClick={() => {
                   setPresetKey(ex.key);
                   setHousehold({ ...ex.household });
+                  setPayScenario(ex.pay_scenario);
                 }}
                 title={ex.description}
               >
@@ -453,23 +472,26 @@ export function PlannerPage() {
 
           <fieldset className="np-section">
             <legend>Pay outlook</legend>
-            <div className="np-seg" role="group" aria-label="Pay outlook">
-              {(
-                [
-                  ["grow", "Pay grows"],
-                  ["flat", "Pay stays flat"],
-                ] as [PayScenarioId, string][]
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={payScenario === id}
-                  onClick={() => setPayScenario(id)}
+            <label className="np-field">
+              <span className="np-label">How pay changes until retirement</span>
+              <span className="np-input-wrap">
+                <select
+                  className="np-input"
+                  value={payScenario}
+                  onChange={(e) => setPayScenario(e.target.value as PayScenarioId)}
                 >
-                  {label}
-                </button>
-              ))}
-            </div>
+                  {PAY_SCENARIOS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.name}
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <span className="np-hint">
+                {PAY_SCENARIOS.find((opt) => opt.id === payScenario)?.desc}{" "}
+                <a href="#/research/pay">Where this comes from</a>
+              </span>
+            </label>
           </fieldset>
 
           <fieldset className="np-section">
@@ -612,8 +634,8 @@ export function PlannerPage() {
                 </div>
               </div>
               <div className="np-placeholder">
-                Personalised recommendation (best rule for this household) will appear here once the
-                simulator returns it.
+                <a href="#/classic">See the best rule for this household</a>, or{" "}
+                <a href="#/research/formulas">the formulas behind these numbers</a>.
               </div>
             </div>
 
