@@ -18,10 +18,10 @@ Candidates (all glide paths, so the stock share falls as retirement nears):
 from dataclasses import dataclass
 
 from .futures import Futures
-from .params import Household, Market, PayScenario
+from .params import PAY_FLAT, Household, Market, PayScenario
 from .rules import Rule
 from .score import DEFAULT_SCORE_CONFIG, GridSearchResult, ScoreConfig, grid_search
-from .simulator import need_at, pension_rate
+from .simulator import need_at, past_pay, pension_rate
 
 SEARCH_SAVING_RATES = (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30)
 SEARCH_GLIDE_STARTS = (80, 90, 100, 110, 120)
@@ -55,7 +55,7 @@ class Recommendation:
     this_year: YearPlan
 
 
-def this_year_plan(h: Household, rule: Rule, m: Market) -> YearPlan:
+def this_year_plan(h: Household, rule: Rule, m: Market, pay: PayScenario = PAY_FLAT) -> YearPlan:
     """Apply the rule to year 0 exactly as the simulator does, at expected pay."""
     need = need_at(h, m, 0)
     pay0 = h.income + h.partner_income
@@ -68,8 +68,9 @@ def this_year_plan(h: Household, rule: Rule, m: Market) -> YearPlan:
             c = max(c, min(need, y))
         guard = c > planned + 1e-9
     else:
-        # Past service counted at today's pay, as in the simulator.
-        y = pension_rate(h, m) * pay0
+        # Same career-average pay as in the simulator.
+        total, years = past_pay(h, pay)
+        y = pension_rate(h, m) * total / max(1, years)
         c = y + rule.withdrawal_rate * h.wealth
         guard = False
     c = min(max(c, 0.0), h.wealth + y)
@@ -110,7 +111,7 @@ def recommend(
     rule = Rule(name, r.saving_rate, None, r.withdrawal_rate, r.protect_need, r.glide_start)
     return Recommendation(
         rule=rule, search=gs, n_feasible=len(feasible), constraint_met=bool(feasible),
-        this_year=this_year_plan(h, rule, m),
+        this_year=this_year_plan(h, rule, m, pay),
     )
 
 

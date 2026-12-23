@@ -516,12 +516,24 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
     }
 
     case "income_pension": {
+      const careerPath = rec?.career_path;
+      const penInfo = rec?.pension_info;
+      const firstPt = careerPath?.[0];
+      const lastPt = careerPath?.[careerPath.length - 1];
+      const pathDesc =
+        pay.path === "teacher"
+          ? `Law 657 teacher grades/steps (${firstPt?.grade}/${firstPt?.step} ${firstPt?.title ?? ""} → ${lastPt?.grade}/${lastPt?.step} ${lastPt?.title ?? ""})${pay.titles === false ? " · titles off" : " · Specialist 10y, Head 20y"}`
+          : pay.path === "public"
+            ? "Public-sector graduate age-earnings curve (Aktuğ 2017; Aktuğ, Kuzubaş & Torul 2021)"
+            : `Real growth g_Y = ${formatPct(pay.real_growth)}/yr · shock vol σ_Y = ${formatPct(pay.shock_vol)}`;
       return {
         id: topic,
-        title: "Labor income evolution, variance & Law 5510 pension",
+        title: "Career pay progression, shock variance & Law 5510 pension",
         kicker: "Income Process & Retirement Income",
         plainSummary:
-          "During working years, real net pay evolves with a real growth trend plus multiplicative lognormal shocks. At retirement, income switches to a simplified Turkish Law 5510 pension based on years of service and career-average net pay.",
+          pay.path === "teacher"
+            ? "During working years, pay follows the Turkish Law 657 grade/step scale (9/1 to 1/4, +1 bonus step per 8 clean years) plus Specialist (10 yrs) and Head teacher (20 yrs) titles, scaled to your starting pay. Past lower-pay years are included when computing the Law 5510 career-average pension."
+            : "During working years, real net pay follows the selected career or growth profile plus lognormal shocks. At retirement, income switches to a simplified Law 5510 pension based on service years and career-average net pay.",
         formulaId: "income",
         researchSection: "formulas",
         liveSteps: [
@@ -531,41 +543,48 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
             result: `${formatYearlyMoney(totalPay)} / yr`,
           },
           {
-            label: "Pay scenario parameters",
-            expression: `Real growth g_Y = ${formatPct(pay.real_growth)}/yr · shock vol σ_Y = ${formatPct(pay.shock_vol)}`,
-            result: pay.name,
+            label: "Career pay path",
+            expression: pathDesc,
+            result: lastPt ? `Ends at ${formatYearlyMoney(lastPt.pay)}/yr` : pay.name,
           },
           {
-            label: "Service years counted at retirement",
-            expression: `max(0, ${h.retire_age} − ${h.service_start_age})`,
-            result: `${serviceYears} years`,
+            label: "Career-average pay (incl. past years)",
+            expression: `Service years: ${serviceYears} (${h.service_start_age} → ${h.retire_age})`,
+            result: penInfo ? `${formatYearlyMoney(penInfo.average_pay)} / yr` : `${serviceYears} yrs`,
           },
           {
-            label: "Simplified 5510 replacement factor",
-            expression: `min(90%, 2% × ${serviceYears}) × ${formatPct(mk.pensionable_share)} pensionable share`,
-            result: `${formatPct(effectivePensionShare)} of career-avg pay`,
+            label: "Estimated Law 5510 pension",
+            expression: `min(90%, 2% × ${serviceYears}) × ${formatPct(mk.pensionable_share)} × career avg`,
+            result: penInfo
+              ? `${formatYearlyMoney(penInfo.pension)} / yr (${formatPerMonth(penInfo.pension)} / mo)`
+              : `${formatPct(effectivePensionShare)} of avg pay`,
           },
         ],
         provenance: [
           {
-            item: `Real pay growth (${formatPct(pay.real_growth)}) & shock vol (${formatPct(pay.shock_vol)})`,
+            item: pay.path === "teacher" ? "Law 657 grade/step + ÖMK career titles" : pay.path === "public" ? "Public-sector graduate curve (Aktuğ 2017/2021)" : "Pay trend & shock assumption",
+            source: pay.path ? "published" : "review",
+            detail:
+              pay.path === "teacher"
+                ? "July–Dec 2026 civil-servant pay coefficients, Law 7417 additional indicators, Specialist (10y) & Head teacher (20y) title pay — gross verified against published 1/1 teacher payslip."
+                : pay.path === "public"
+                  ? "Published empirical log-income-by-age profile for Turkish public-sector university graduates (+69% from age 22 to 57)."
+                  : "Constant-slope scenario kept for comparison against actual Turkish career scales.",
+          },
+          {
+            item: `Yearly pay shock σ_Y = ${formatPct(pay.shock_vol)}`,
             source: "review",
             detail:
-              "Current placeholder assumption reflecting stable public-sector employment (low transitory shocks). Career promotion steps (grade/step & Uzman/Başöğretmen) are being researched separately for the next model upgrade.",
+              "Small transitory shock reflecting civil-servant job tenure; adjust σ_Y live in Research Lab to test private-sector income volatility.",
           },
           {
-            item: "Law 5510 accrual (2%/yr, max 90%)",
+            item: `Law 5510 accrual (${formatPct(accrualRate)}) & pensionable share (${formatPct(mk.pensionable_share)})`,
             source: "published",
-            detail: "Turkish Social Insurance and General Health Insurance Law No. 5510.",
-          },
-          {
-            item: `Pensionable share (${formatPct(mk.pensionable_share)})`,
-            source: "review",
-            detail: "Simplification accounting for non-pensionable allowances (e.g. supplementary payments/ek ders).",
+            detail: "2% per service year capped at 90% (Law 5510); 70% pensionable share is an assumption to review.",
           },
         ],
         theoryNote:
-          "Cocco, Gomes & Maenhout (2005) model labor income with a hump-shaped age polynomial plus permanent and transitory shocks. Civil servants in Türkiye have very low layoff risk compared to private-sector workers, motivating a low shock variance in the base preset — use Research Lab → Sensitivity to test higher private-sector income volatility (e.g. σ_Y = 10%).",
+          "Cocco, Gomes & Maenhout (2005) show that realistic career earnings profiles (rising early, flattening once top grade is reached) shape optimal saving and equity exposure. Modeling Law 657 progression and past lower-pay years avoids overstating both late-career wages and the 5510 pension.",
       };
     }
   }
@@ -635,13 +654,45 @@ export function buildGovernanceRows(params: {
       ],
     },
     {
-      item: "Labor income growth g_Y & shock volatility σ_Y",
+      item: "Teacher career scale (Law 657 + Law 7417 + titles)",
       category: "parameter",
-      value: `g_Y = ${formatPct(pay.real_growth)}/yr, σ_Y = ${formatPct(pay.shock_vol)}`,
+      value: "9/1 → 1/4 (+1/8y), Specialist 10y, Head 20y",
+      source: "published",
+      whoDecided: "Turkish Law 657, Law 7417 & ÖMK regulation",
+      rationale:
+        "July–Dec 2026 civil-servant pay coefficients (1.575512), indicator/ek gösterge tables, seniority pay, and Uzman/Başöğretmen allowances; verified against published 1/1 teacher payslip and bracketed by OECD Education at a Glance 2025.",
+      limitation:
+        "Assumes timely title completion and no disciplinary penalties; higher end-of-year income tax brackets are omitted.",
+      links: [
+        { label: "Law 657 (CSGB)", href: "https://csgb.gov.tr/Media/xmcphftj/657-sayılı-devlet-memurları-kanunu.pdf" },
+        { label: "Law 7417 (Lexpera)", href: "https://www.lexpera.com.tr/resmi-gazete/metin/rg801y2022n31887k7417/1" },
+        { label: "1/1 Payslip (memurlar.net)", href: "https://www.memurlar.net/maas/ogretmen/" },
+        { label: "OECD 2025 (TEDMEM)", href: "https://tedmem.org/storage/writes/December2025/OoYkyGBs9MwxRabLIHec.pdf" },
+      ],
+    },
+    {
+      item: "Public-sector graduate pay profile",
+      category: "parameter",
+      value: "+69% from age 22 to 57",
+      source: "published",
+      whoDecided: "Aktuğ (2017) & Aktuğ, Kuzubaş & Torul (2021)",
+      rationale:
+        "Empirical log-income-by-age profile for public-sector university graduates in Türkiye (used for the two civil servants household and partner path).",
+      limitation: "Cross-sectional age-group comparison rather than one cohort tracked longitudinally.",
+      links: [
+        { label: "Empirical Economics (2021)", href: "https://doi.org/10.1007/s00181-020-01848-w" },
+        { label: "Boğaziçi Thesis (2017)", href: "https://digitalarchive.library.bogazici.edu.tr/items/278fe958-021d-448f-8ec5-c0eab63810ae/full" },
+      ],
+    },
+    {
+      item: "Yearly pay shock volatility σ_Y & extra real growth g_Y",
+      category: "parameter",
+      value: `σ_Y = ${formatPct(pay.shock_vol)}, extra g_Y = ${formatPct(pay.real_growth)}/yr`,
       source: "review",
-      whoDecided: "Team placeholder assumption (upgrade in progress)",
-      rationale: "Low shock volatility reflects civil-servant job tenure; 1% real trend is a placeholder until occupation-specific promotion steps (grade/step, Uzman/Başöğretmen) are integrated.",
-      limitation: "Does not yet model discrete promotion jumps or separate permanent vs. transitory shocks as in CGM (2005).",
+      whoDecided: "Team assumption (advisor review)",
+      rationale:
+        "Pay table itself holds constant in real terms (extra g_Y = 0 on career paths); small 2% shock reflects civil-servant job tenure. Adjustable live in Research Lab.",
+      limitation: "Transitory i.i.d. shocks only; does not model separate permanent shocks or job loss.",
     },
     {
       item: "Law 5510 pension accrual rate",

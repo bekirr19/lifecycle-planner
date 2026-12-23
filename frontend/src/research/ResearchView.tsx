@@ -141,13 +141,23 @@ export function ResearchView({
 
   const market = rec?.market ?? sim?.market ?? DEFAULT_MARKET;
   const scoreCfg = rec?.score_config ?? sim?.score_config ?? DEFAULT_SCORE_CONFIG;
-  const defaultPayGrowth = payScenario === "flat" ? 0.0 : 0.01;
+  const defaultPayGrowth = payScenario === "grow" ? 0.01 : 0.0;
   const defaultPayVol = payScenario === "flat" ? 0.0 : 0.02;
   const payActive = rec?.pay_scenario ?? sim?.pay_scenario ?? {
-    name: payScenario === "flat" ? "Pay stays the same" : "Pay grows",
+    name:
+      payScenario === "career"
+        ? "Teacher career"
+        : payScenario === "public"
+          ? "Public-sector graduate"
+          : payScenario === "flat"
+            ? "Pay stays the same"
+            : "Pay grows",
     real_growth: defaultPayGrowth,
     shock_vol: defaultPayVol,
+    path: payScenario === "career" ? "teacher" : payScenario === "public" ? "public" : null,
+    titles: true,
   };
+  const titlesEnabled = overrides.pay?.titles ?? payActive.titles !== false;
 
   const totalPay = household.income + household.partner_income;
   const totalNeed = household.spending_need + household.children * household.need_per_child;
@@ -165,7 +175,8 @@ export function ResearchView({
   const incomeMod =
     isMod(payActive.real_growth, defaultPayGrowth) ||
     isMod(payActive.shock_vol, defaultPayVol) ||
-    isMod(market.pensionable_share, DEFAULT_MARKET.pensionable_share);
+    isMod(market.pensionable_share, DEFAULT_MARKET.pensionable_share) ||
+    (payScenario === "career" && !titlesEnabled);
   const marketsMod =
     isMod(market.equity_mean, DEFAULT_MARKET.equity_mean) ||
     isMod(market.equity_vol, DEFAULT_MARKET.equity_vol) ||
@@ -313,10 +324,21 @@ export function ResearchView({
       const traces: PlotlyTrace[] = [
         { type: "scatter", mode: "lines", name: "5th", x: ages, y: rb.income_p5, line: { width: 0 }, showlegend: false, hovertemplate: "5th pct: %{y:,.0f}k<extra></extra>" },
         { type: "scatter", mode: "lines", name: "Income 90% band", x: ages, y: rb.income_p95, fill: "tonexty", fillcolor: blueFill, line: { width: 0 }, hovertemplate: "95th pct: %{y:,.0f}k<extra></extra>" },
-        { type: "scatter", mode: "lines", name: "Income / 5510 pension", x: ages, y: rb.income_p50, line: { color: blue, width: 2.4 }, hovertemplate: "<b>Income: %{y:,.0f}k TL</b><extra></extra>" },
-        { type: "scatter", mode: "lines", name: "Median spending", x: ages, y: rb.consumption_median, line: { color: accent, width: 2.2 }, hovertemplate: "Spending: %{y:,.0f}k TL<extra></extra>" },
+        { type: "scatter", mode: "lines", name: payActive.path === "teacher" ? "Teacher 657 / 5510" : "Income / 5510", x: ages, y: rb.income_p50, line: { color: blue, width: 2.5 }, hovertemplate: "<b>Income: %{y:,.0f}k TL</b><extra></extra>" },
+        { type: "scatter", mode: "lines", name: "Median spending", x: ages, y: rb.consumption_median, line: { color: accent, width: 2.1 }, hovertemplate: "Spending: %{y:,.0f}k TL<extra></extra>" },
         { type: "scatter", mode: "lines", name: "Spending need", x: ages, y: rb.need, line: { color: ink, width: 1.5, dash: "dash" }, hovertemplate: "Need: %{y:,.0f}k TL<extra></extra>" },
       ];
+      if (payActive.path && rec?.career_path && rec.career_path.length > 0) {
+        traces.push({
+          type: "scatter",
+          mode: "lines",
+          name: "Old +1%/yr",
+          x: rec.career_path.map((pt) => pt.age),
+          y: rec.career_path.map((pt) => pt.pay_grow_1pct),
+          line: { color: muted, width: 1.4, dash: "dot" },
+          hovertemplate: "Old +1%/yr: %{y:,.0f}k TL<extra></extra>",
+        });
+      }
       const mark = retireMarker(ages[0], ages[ages.length - 1], `5510 Pension (${household.retire_age})`);
       return { data: traces, layout: { ...baseLayout("k TL"), ...mark } };
     }
@@ -328,11 +350,32 @@ export function ResearchView({
         traces.push({
           type: "scatter",
           mode: "lines",
-          name: `Recommended ${formatGlide(rec!.rule.glide_start)}`,
+          name: `Our rule ${formatGlide(rec!.rule.glide_start)}`,
           x: ages,
           y: rb.equity_weight.map((w) => w * 100),
           line: { color: accent, width: 3 },
-          hovertemplate: "<b>Recommended: %{y:.0f}% stocks</b><extra></extra>",
+          hovertemplate: "<b>Our rule: %{y:.0f}% stocks</b><extra></extra>",
+        });
+      }
+      if (rec?.theory_shares) {
+        const th = rec.theory_shares;
+        traces.push({
+          type: "scatter",
+          mode: "lines",
+          name: `Merton w* (${Math.round(Math.min(1, Math.max(0, th.merton)) * 100)}%)`,
+          x: th.ages,
+          y: th.ages.map(() => Math.min(100, Math.max(0, th.merton * 100))),
+          line: { color: muted, width: 1.6, dash: "dot" },
+          hovertemplate: "Merton (1969): %{y:.0f}%<extra></extra>",
+        });
+        traces.push({
+          type: "scatter",
+          mode: "lines",
+          name: "Merton + human capital",
+          x: th.ages,
+          y: th.with_future_pay.map((w) => w * 100),
+          line: { color: blue, width: 2, dash: "dashdot" },
+          hovertemplate: "With future pay (CGM idea): %{y:.0f}%<extra></extra>",
         });
       }
       if (hasOverrides && baselineRec?.bands.equity_weight) {
@@ -355,7 +398,7 @@ export function ResearchView({
           name: rr.name,
           x: ages,
           y: rr.equity_weight.map((w) => w * 100),
-          line: { color: BASE_RULE_META[id].color, width: 1.6, dash: "dot" },
+          line: { color: BASE_RULE_META[id].color, width: 1.3, dash: "dot" },
           hovertemplate: `${rr.name}: %{y:.0f}% stocks<extra></extra>`,
         });
       }
@@ -363,7 +406,7 @@ export function ResearchView({
     }
 
     return null;
-  }, [rec, baselineRec, sim, chartMode, dark, hasOverrides, household.retire_age]);
+  }, [rec, baselineRec, sim, chartMode, dark, hasOverrides, household.retire_age, payActive.path]);
 
   const ledgerRows = useMemo(() => {
     const all = rec?.deterministic_trace ?? [];
@@ -391,7 +434,10 @@ export function ResearchView({
     onChangeOverrides({ ...overrides, market: { ...overrides.market, [key]: val } });
   }
 
-  function patchPay(key: keyof NonNullable<ModelOverrides["pay"]>, val: number) {
+  function patchPay<K extends keyof NonNullable<ModelOverrides["pay"]>>(
+    key: K,
+    val: NonNullable<ModelOverrides["pay"]>[K]
+  ) {
     onChangeOverrides({ ...overrides, pay: { ...overrides.pay, [key]: val } });
   }
 
@@ -449,12 +495,24 @@ export function ResearchView({
     },
     {
       id: "income",
-      values: [
-        ["Starting pay Y₀", `${formatYearlyMoney(totalPay)}/yr`],
-        ["Real growth g_Y", `${(payActive.real_growth * 100).toFixed(1)}%/yr`],
-        ["Shock vol σ_Y", `${(payActive.shock_vol * 100).toFixed(1)}%`],
-      ],
-      why: "Low 2% shock volatility reflects Turkish civil-servant tenure vs. ~7–10%+ private-sector risk in CGM (2005). Occupation-specific promotion steps (grade/step, Uzman/Başöğretmen) will replace the flat 1% placeholder.",
+      values:
+        payActive.path === "teacher" && rec?.career_path?.length
+          ? [
+              ["Starting pay Y₀", `${formatYearlyMoney(totalPay)}/yr (${rec.career_path[0].grade}/${rec.career_path[0].step})`],
+              ["End of career", `${formatYearlyMoney(rec.career_path[rec.career_path.length - 1].pay)}/yr (${rec.career_path[rec.career_path.length - 1].grade}/${rec.career_path[rec.career_path.length - 1].step})`],
+              ["Titles & shock σ_Y", `${titlesEnabled ? "Uzman + Başöğretmen" : "No titles"} · ${(payActive.shock_vol * 100).toFixed(1)}%`],
+            ]
+          : [
+              ["Starting pay Y₀", `${formatYearlyMoney(totalPay)}/yr`],
+              ["Profile / growth", payActive.path === "public" ? "Aktuğ (2017/2021) curve" : `${(payActive.real_growth * 100).toFixed(1)}%/yr`],
+              ["Shock vol σ_Y", `${(payActive.shock_vol * 100).toFixed(1)}%`],
+            ],
+      why:
+        payActive.path === "teacher"
+          ? "Uses Turkish Law 657 grades/steps (9/1 → 1/4, +1 bonus step per 8 yrs), Law 7417 additional indicators, and Specialist (10y) / Head teacher (20y) allowances with July–Dec 2026 coefficients; gross verified against the published 1/1 payslip."
+          : payActive.path === "public"
+            ? "Empirical age-earnings profile of Turkish public-sector university graduates from Aktuğ (2017) and Aktuğ, Kuzubaş & Torul (2021)."
+            : "Simple constant-growth scenario kept for direct comparison against Law 657 and Aktuğ career curves.",
     },
     {
       id: "returns",
@@ -469,10 +527,10 @@ export function ResearchView({
       id: "pension",
       values: [
         ["Service years", `${serviceYears} yrs (${household.service_start_age}→${household.retire_age})`],
-        ["5510 accrual", formatPct(accrualRate)],
-        ["Net replacement", `${formatPct(effectivePensionPct)} of career avg`],
+        ["Career avg (incl. past)", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.average_pay)}/yr` : "—"],
+        ["Est. 5510 pension", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.pension)}/yr (${formatPct(effectivePensionPct)})` : formatPct(effectivePensionPct)],
       ],
-      why: "Law 5510 grants 2% per service year up to 90%. The 70% pensionable share approximates base salary excluding non-pensionable supplementary allowances.",
+      why: "Law 5510 grants 2% per service year up to 90%. Career-average pay accounts for lower historical grades before today; the 70% pensionable share approximates base salary excluding non-pensionable allowances.",
     },
     {
       id: "policy",
@@ -498,11 +556,18 @@ export function ResearchView({
   const stageMeta: Record<PipelineStage, { formula: FormulaId; facts: [string, string][] }> = {
     income: {
       formula: "income",
-      facts: [
-        ["Pay Y₀", `${formatYearlyMoney(totalPay)}/yr`],
-        ["Growth / Shock", `${(payActive.real_growth * 100).toFixed(1)}% / ${(payActive.shock_vol * 100).toFixed(1)}%`],
-        ["5510 Pension", `${formatPct(effectivePensionPct)} after ${serviceYears} yrs`],
-      ],
+      facts:
+        payActive.path === "teacher" && rec?.career_path?.length
+          ? [
+              ["Grade & title", `${rec.career_path[0].grade}/${rec.career_path[0].step} → ${rec.career_path[rec.career_path.length - 1].grade}/${rec.career_path[rec.career_path.length - 1].step} (${titlesEnabled ? "Uzman/Head" : "no titles"})`],
+              ["Pay path", `${formatYearlyMoney(totalPay)} → ${formatYearlyMoney(rec.career_path[rec.career_path.length - 1].pay)}/yr`],
+              ["5510 Pension", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.pension)}/yr (${serviceYears} yrs)` : `${formatPct(effectivePensionPct)}`],
+            ]
+          : [
+              ["Pay Y₀", `${formatYearlyMoney(totalPay)}/yr`],
+              ["Growth / Shock", `${(payActive.real_growth * 100).toFixed(1)}% / ${(payActive.shock_vol * 100).toFixed(1)}%`],
+              ["5510 Pension", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.pension)}/yr (${serviceYears} yrs)` : `${formatPct(effectivePensionPct)}`],
+            ],
     },
     policy: {
       formula: "policy",
@@ -656,24 +721,45 @@ export function ResearchView({
 
           {controlGroup === "income" && (
             <div className="rw-sliders">
-              <div className="lp-seg" role="group" aria-label="Base pay trend">
-                <button type="button" aria-pressed={payScenario === "grow"} onClick={() => onChangePayScenario("grow")}>
-                  Pay grows
-                </button>
-                <button type="button" aria-pressed={payScenario === "flat"} onClick={() => onChangePayScenario("flat")}>
-                  Flat real
-                </button>
+              <div className="lp-seg-grid" role="group" aria-label="Career pay path">
+                {(
+                  [
+                    ["career", "Teacher 657"],
+                    ["public", "Public (Aktuğ)"],
+                    ["grow", "Old +1%/yr"],
+                    ["flat", "Flat real"],
+                  ] as [PayScenarioId, string][]
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={payScenario === id}
+                    onClick={() => onChangePayScenario(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
+              {payScenario === "career" && (
+                <label className="rw-check">
+                  <input
+                    type="checkbox"
+                    checked={titlesEnabled}
+                    onChange={(e) => patchPay("titles", e.target.checked)}
+                  />
+                  <span>Uzman (10y) &amp; Başöğretmen (20y)</span>
+                </label>
+              )}
               <label className={`rw-slider ${isMod(payActive.real_growth, defaultPayGrowth) ? "is-mod" : ""}`}>
-                <span>Real growth g<sub>Y</sub> <b>{(payActive.real_growth * 100).toFixed(1)}%</b></span>
+                <span><em>Extra growth g<sub>Y</sub></em> <b>{(payActive.real_growth * 100).toFixed(1)}%</b></span>
                 <input type="range" min={-2} max={5} step={0.5} value={Number((payActive.real_growth * 100).toFixed(1))} onChange={(e) => patchPay("real_growth", Number(e.target.value) / 100)} />
               </label>
               <label className={`rw-slider ${isMod(payActive.shock_vol, defaultPayVol) ? "is-mod" : ""}`}>
-                <span>Shock vol &sigma;<sub>Y</sub> <b>{(payActive.shock_vol * 100).toFixed(1)}%</b></span>
+                <span><em>Shock vol &sigma;<sub>Y</sub></em> <b>{(payActive.shock_vol * 100).toFixed(1)}%</b></span>
                 <input type="range" min={0} max={20} step={1} value={Math.round(payActive.shock_vol * 100)} onChange={(e) => patchPay("shock_vol", Number(e.target.value) / 100)} />
               </label>
               <label className={`rw-slider ${isMod(market.pensionable_share, DEFAULT_MARKET.pensionable_share) ? "is-mod" : ""}`}>
-                <span>5510 share &phi; <b>{Math.round(market.pensionable_share * 100)}%</b></span>
+                <span><em>5510 share &phi;</em> <b>{Math.round(market.pensionable_share * 100)}%</b></span>
                 <input type="range" min={40} max={100} step={5} value={Math.round(market.pensionable_share * 100)} onChange={(e) => patchMarket("pensionable_share", Number(e.target.value) / 100)} />
               </label>
             </div>
@@ -682,15 +768,15 @@ export function ResearchView({
           {controlGroup === "markets" && (
             <div className="rw-sliders">
               <label className={`rw-slider ${isMod(market.equity_mean, DEFAULT_MARKET.equity_mean) ? "is-mod" : ""}`}>
-                <span>BIST 100 mean <b>{(market.equity_mean * 100).toFixed(1)}%</b></span>
+                <span><em>BIST 100 mean</em> <b>{(market.equity_mean * 100).toFixed(1)}%</b></span>
                 <input type="range" min={0} max={10} step={0.5} value={Number((market.equity_mean * 100).toFixed(1))} onChange={(e) => patchMarket("equity_mean", Number(e.target.value) / 100)} />
               </label>
               <label className={`rw-slider ${isMod(market.equity_vol, DEFAULT_MARKET.equity_vol) ? "is-mod" : ""}`}>
-                <span>BIST 100 vol &sigma;<sub>eq</sub> <b>{Math.round(market.equity_vol * 100)}%</b></span>
+                <span><em>BIST 100 vol &sigma;<sub>eq</sub></em> <b>{Math.round(market.equity_vol * 100)}%</b></span>
                 <input type="range" min={10} max={40} step={1} value={Math.round(market.equity_vol * 100)} onChange={(e) => patchMarket("equity_vol", Number(e.target.value) / 100)} />
               </label>
               <label className={`rw-slider ${isMod(market.safe_return, DEFAULT_MARKET.safe_return) ? "is-mod" : ""}`}>
-                <span>DİBS real return <b>{(market.safe_return * 100).toFixed(1)}%</b></span>
+                <span><em>DİBS real return</em> <b>{(market.safe_return * 100).toFixed(1)}%</b></span>
                 <input type="range" min={-2} max={6} step={0.5} value={Number((market.safe_return * 100).toFixed(1))} onChange={(e) => patchMarket("safe_return", Number(e.target.value) / 100)} />
               </label>
             </div>
@@ -1165,7 +1251,7 @@ export function ResearchView({
                 <thead>
                   <tr>
                     <th>Age</th>
-                    <th>Phase</th>
+                    <th>{payActive.path === "teacher" ? "Grade / Title" : "Phase"}</th>
                     <th>Open W<sub>t</sub></th>
                     <th>Income Y<sub>t</sub></th>
                     <th>Need N<sub>t</sub></th>
@@ -1184,7 +1270,13 @@ export function ResearchView({
                       onClick={() => setSelectedLedgerAge(row.age)}
                     >
                       <td><strong>{row.age}</strong></td>
-                      <td className="lp-muted-cell">{row.working ? "Working" : "Retired"}</td>
+                      <td className="lp-muted-cell">
+                        {row.working
+                          ? row.grade
+                            ? `${row.grade}/${row.step} ${row.title === "Specialist teacher" ? "Specialist" : row.title === "Head teacher" ? "Head" : row.title ?? ""}`
+                            : "Working"
+                          : "Retired"}
+                      </td>
                       <td>{formatYearlyMoney(row.wealth_start)}</td>
                       <td>{formatYearlyMoney(row.income)}</td>
                       <td className="lp-muted-cell">{formatYearlyMoney(row.need)}</td>

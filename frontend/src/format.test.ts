@@ -135,9 +135,10 @@ describe("recommendation card formatting", () => {
 });
 
 describe("transparency drawer and governance provenance", () => {
-  it("keeps DEFAULT_HOUSEHOLD synced with TÜİK-calibrated teacher family", () => {
-    expect(DEFAULT_HOUSEHOLD.spending_need).toBe(647);
-    expect(DEFAULT_HOUSEHOLD.need_per_child).toBe(129);
+  it("keeps DEFAULT_HOUSEHOLD synced with Law 657 grade 5/2 teacher family", () => {
+    expect(DEFAULT_HOUSEHOLD.income).toBe(1041);
+    expect(DEFAULT_HOUSEHOLD.spending_need).toBe(637);
+    expect(DEFAULT_HOUSEHOLD.need_per_child).toBe(127);
   });
 
   it("builds complete formula and live provenance content for every inspectable topic", () => {
@@ -177,6 +178,7 @@ describe("transparency drawer and governance provenance", () => {
     expect(rows.some((r) => r.source === "design")).toBe(true);
     expect(rows.some((r) => r.source === "published")).toBe(true);
     expect(rows.some((r) => r.source === "review")).toBe(true);
+    expect(rows.some((r) => r.item.includes("Law 657"))).toBe(true);
     expect(rows.some((r) => r.item.includes("shock volatility"))).toBe(true);
   });
 });

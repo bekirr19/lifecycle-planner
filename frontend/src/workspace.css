@@ -405,8 +405,18 @@ body.lp-body {
   background: var(--lp-soft);
 }
 
+.lp-seg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--lp-soft);
+}
+
 .lp-tab,
-.lp-seg button {
+.lp-seg button,
+.lp-seg-grid button {
   flex: 1;
   height: 30px;
   padding: 0 8px;
@@ -415,7 +425,7 @@ body.lp-body {
   background: transparent;
   color: var(--lp-muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -424,11 +434,26 @@ body.lp-body {
 }
 
 .lp-tab[aria-pressed="true"],
-.lp-seg button[aria-pressed="true"] {
+.lp-seg button[aria-pressed="true"],
+.lp-seg-grid button[aria-pressed="true"] {
   background: var(--lp-card);
   color: var(--lp-fg);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.rw-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--lp-fg);
+  cursor: pointer;
+}
+
+.rw-check input {
+  accent-color: var(--lp-accent);
+  margin: 0;
 }
 
 .lp-section {
@@ -1172,6 +1197,10 @@ body.lp-body {
   justify-content: space-between;
   align-items: baseline;
   color: var(--lp-fg);
+}
+
+.rw-slider em {
+  font-style: normal;
 }
 
 .rw-slider b {

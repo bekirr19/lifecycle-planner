@@ -88,13 +88,14 @@ export async function fetchExampleHouseholds(): Promise<ExampleHousehold[]> {
     }
     const raw = (await res.json()) as Record<
       string,
-      { name: string; description: string; household: Household }
+      { name: string; description: string; household: Household; pay_scenario?: ExampleHousehold["pay_scenario"] }
     >;
     const list = Object.entries(raw).map(([key, item]) => ({
       key,
       name: item.name,
       description: item.description,
       household: item.household,
+      pay_scenario: item.pay_scenario,
     }));
     return list.length > 0 ? list : [FALLBACK_EXAMPLE];
   } catch {

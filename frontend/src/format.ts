@@ -183,12 +183,18 @@ export function buildAssumptionRows(params: {
     {
       parameter: "Pay scenario",
       value: payScenario.name,
-      unit: `growth ${formatPct(payScenario.real_growth)}, shock ${formatPct(payScenario.shock_vol)}`,
-      source: "review",
+      unit: payScenario.path
+        ? `${payScenario.path === "teacher" ? "Law 657 career" : "Aktuğ age curve"}, shock ${formatPct(payScenario.shock_vol)}`
+        : `growth ${formatPct(payScenario.real_growth)}, shock ${formatPct(payScenario.shock_vol)}`,
+      source: payScenario.path ? "published" : "review",
       basis:
-        payScenarioId === "flat"
-          ? "Real pay stays constant until retirement with zero random pay shocks."
-          : "Real pay grows 1%/yr (grade/step promotions) with 2% transitory yearly log-normal shocks.",
+        payScenarioId === "career"
+          ? "Law 657 teacher grades/steps (9/1 to 1/4, +1 step per 8 yrs) plus Specialist (10 yrs) and Head teacher (20 yrs) titles."
+          : payScenarioId === "public"
+            ? "Public-sector university graduate age-earnings curve from Aktuğ (2017) & Aktuğ, Kuzubaş & Torul (2021)."
+            : payScenarioId === "flat"
+              ? "Real pay stays constant until retirement with zero random pay shocks."
+              : "Old baseline assumption: 1%/yr steady real growth with 2% transitory shocks.",
     },
     {
       parameter: "Pension accrual rule",

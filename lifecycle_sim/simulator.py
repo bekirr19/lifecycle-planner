@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .career import public_index, teacher_index
 from .futures import Futures
 from .params import Household, Market, PayScenario
 from .rules import Rule
@@ -40,6 +41,36 @@ def pension_rate(h: Household, m: Market) -> float:
     return min(m.accrual_cap, m.accrual * service_years) * m.pensionable_share
 
 
+def _career_level(h: Household, pay: PayScenario, age: int, partner: bool = False) -> float:
+    """Position on the career path at this age. The teacher path is for the person who fills in
+    the form; a partner's job is not known, so the partner follows the public-sector average."""
+    if pay.path is None:
+        return 1.0
+    if pay.path == "teacher" and not partner:
+        return teacher_index(age - h.service_start_age, pay.titles)
+    return public_index(age)
+
+
+def expected_pay(h: Household, pay: PayScenario, t: int) -> float:
+    """Household pay t years from today before random shocks (negative t: years already worked).
+
+    Career paths scale today's pay by index(then) / index(today). Real growth applies from
+    today on; without a career path, past years count at today's pay level.
+    """
+    today = min(h.age, max(h.service_start_age, h.retire_age - 1))
+    growth = (1 + pay.real_growth) ** max(0, t)
+    own = h.income * _career_level(h, pay, today + t) / _career_level(h, pay, today)
+    partner = h.partner_income * (
+        _career_level(h, pay, today + t, True) / _career_level(h, pay, today, True))
+    return (own + partner) * growth
+
+
+def past_pay(h: Household, pay: PayScenario) -> tuple[float, int]:
+    """Total pay in the years already worked, and the number of those years."""
+    years = max(0, min(h.age, h.retire_age) - h.service_start_age)
+    return sum(expected_pay(h, pay, -k) for k in range(1, years + 1)), years
+
+
 def simulate(h: Household, rule: Rule, m: Market, pay: PayScenario, futures: Futures) -> Result:
     n_years = m.end_age - h.age + 1
     if futures.n_years < n_years:
@@ -53,11 +84,8 @@ def simulate(h: Household, rule: Rule, m: Market, pay: PayScenario, futures: Fut
     need = np.array([need_at(h, m, t) for t in range(n_years)])
     wealth[:, 0] = h.wealth
 
-    pay0 = h.income + h.partner_income
-    # Years already worked before today are counted at today's pay level.
-    past_years = max(0, min(h.age, h.retire_age) - h.service_start_age)
-    pay_sum = np.full(n, past_years * pay0)
-    pay_count = past_years
+    past_sum, pay_count = past_pay(h, pay)
+    pay_sum = np.full(n, float(past_sum))
     rate = pension_rate(h, m)
     pension = None
     sv = pay.shock_vol
@@ -66,7 +94,7 @@ def simulate(h: Household, rule: Rule, m: Market, pay: PayScenario, futures: Fut
         age = h.age + t
         w_t = wealth[:, t]
         if age < h.retire_age:
-            y = pay0 * (1 + pay.real_growth) ** t * np.exp(sv * futures.income_z[:, t] - sv ** 2 / 2)
+            y = expected_pay(h, pay, t) * np.exp(sv * futures.income_z[:, t] - sv ** 2 / 2)
             pay_sum = pay_sum + y
             pay_count += 1
             c = (1 - rule.saving_rate) * y

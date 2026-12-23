@@ -57,7 +57,7 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
   const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);
   const [selectedRule, setSelectedRule] = useState<RuleId>("age");
   const [customRule, setCustomRule] = useState<CustomRuleParams>(INITIAL_CUSTOM_RULE);
-  const [payScenario, setPayScenario] = useState<PayScenarioId>("grow");
+  const [payScenario, setPayScenario] = useState<PayScenarioId>("career");
   const [seed, setSeed] = useState<number>(2026);
   const [nPaths, setNPaths] = useState<number>(1000);
   const [maxShortShare, setMaxShortShare] = useState<number>(DEFAULT_MAX_SHORT_SHARE);
@@ -94,6 +94,9 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
       setExamples(list);
       setPresetKey(list[0].key);
       setHousehold(list[0].household);
+      if (list[0].pay_scenario) {
+        setPayScenario(list[0].pay_scenario);
+      }
     });
     return () => {
       active = false;
@@ -224,6 +227,13 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
   function handleSelectPreset(ex: ExampleHousehold) {
     setPresetKey(ex.key);
     setHousehold({ ...ex.household });
+    if (ex.pay_scenario) {
+      setPayScenario(ex.pay_scenario);
+      if (overrides.pay) {
+        const { pay: _removed, ...rest } = overrides;
+        setOverrides(rest);
+      }
+    }
   }
 
   function handlePayScenarioChange(next: PayScenarioId) {

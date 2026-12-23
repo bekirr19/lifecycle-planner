@@ -91,20 +91,33 @@ export function StandardFormula({ id }: { id: FormulaId }) {
     case "income":
       return (
         <FormulaBlock
-          label="Equation 2 · Labor Income & Shock Process (Working Years)"
+          label="Equation 2 · Career Pay Index & Income Shock Process"
           caption={
             <>
-              z<sub>Y,t</sub> ~ N(0, 1). Subtracting &sigma;<sub>Y</sub>
-              <sup>2</sup>/2 keeps E[exp(&sigma;<sub>Y</sub>z &minus; &sigma;<sub>Y</sub>
-              <sup>2</sup>/2)] = 1, so &sigma;<sub>Y</sub> changes uncertainty without shifting mean
-              pay.
+              I(t)/I(0) scales starting pay along the Law 657 grade/step + Uzman/Başöğretmen index
+              (or Aktuğ public-sector curve). z<sub>Y,t</sub> ~ N(0, 1); subtracting &sigma;
+              <sub>Y</sub>
+              <sup>2</sup>/2 preserves expected pay.
             </>
           }
         >
           <span>
             <Var>Y</Var>
             <Sub>t</Sub> = <Var>Y</Var>
-            <Sub>0</Sub>(1 + <Var>g</Var>
+            <Sub>0</Sub> &middot;{" "}
+            <Frac
+              num={
+                <>
+                  <Var>I</Var>(<Var>t</Var>)
+                </>
+              }
+              den={
+                <>
+                  <Var>I</Var>(0)
+                </>
+              }
+            />
+            (1 + <Var>g</Var>
             <Sub>Y</Sub>)
             <Sup>t</Sup> &middot; exp(<Var>&sigma;</Var>
             <Sub>Y</Sub>

@@ -1,5 +1,12 @@
 export type RuleId = "steady" | "age" | "cautious" | "custom";
-export type PayScenarioId = "grow" | "flat";
+export type PayScenarioId = "career" | "public" | "grow" | "flat";
+
+export const PAY_SCENARIO_LABELS: Record<PayScenarioId, { short: string; label: string }> = {
+  career: { short: "Teacher 657", label: "Teacher career (Law 657 + titles)" },
+  public: { short: "Public (Aktuğ)", label: "Public-sector graduate (Aktuğ 2017)" },
+  grow: { short: "Old +1%/yr", label: "Old assumption (+1%/yr steady)" },
+  flat: { short: "Flat real", label: "Flat real (keeps up with inflation)" },
+};
 
 export interface Household {
   age: number;
@@ -31,6 +38,7 @@ export interface MarketOverrides {
 export interface PayOverrides {
   real_growth?: number;
   shock_vol?: number;
+  titles?: boolean;
 }
 
 export interface ScoreOverrides {
@@ -70,6 +78,8 @@ export interface PayScenarioParams {
   name: string;
   real_growth: number;
   shock_vol: number;
+  path?: "teacher" | "public" | null;
+  titles?: boolean;
 }
 
 export interface ScoreConfigParams {
@@ -148,6 +158,7 @@ export interface ExampleHousehold {
   name: string;
   description: string;
   household: Household;
+  pay_scenario?: PayScenarioId;
 }
 
 export interface RuleMeta {
@@ -161,11 +172,11 @@ export const DEFAULT_HOUSEHOLD: Household = {
   age: 35,
   service_start_age: 23,
   retire_age: 65,
-  income: 1057,
+  income: 1041,
   partner_income: 0,
   wealth: 300,
-  spending_need: 647,
-  need_per_child: 129,
+  spending_need: 637,
+  need_per_child: 127,
   children: 2,
 };
 
@@ -173,8 +184,9 @@ export const FALLBACK_EXAMPLE: ExampleHousehold = {
   key: "teacher",
   name: "Teacher family",
   description:
-    "A teacher (grade 1/4), a partner who does not work, and two children aged 4 and 10.",
+    "A specialist teacher with 12 years of service (grade 5/2), a partner who does not work, and two children aged 4 and 10.",
   household: DEFAULT_HOUSEHOLD,
+  pay_scenario: "career",
 };
 
 export const RULE_ORDER: RuleId[] = ["steady", "age", "cautious", "custom"];
@@ -263,6 +275,39 @@ export interface DeterministicTraceRow {
   portfolio_return: number;
   wealth_end: number;
   shortfall: boolean;
+  grade?: number;
+  step?: number;
+  title?: string;
+}
+
+export interface CareerPoint {
+  age: number;
+  years: number;
+  pay: number;
+  pay_grow_1pct: number;
+  pay_flat: number;
+  grade?: number;
+  step?: number;
+  title?: string;
+}
+
+export interface PensionInfo {
+  service_years: number;
+  accrual: number;
+  pensionable_share: number;
+  average_pay: number;
+  pension: number;
+  last_pay: number;
+}
+
+export interface TheoryShares {
+  merton: number;
+  gamma: number;
+  ages: number[];
+  with_future_pay: number[];
+  ours: number[];
+  future_pay_value: number[];
+  savings_median: number[];
 }
 
 export interface RecommendResponse {
@@ -281,6 +326,9 @@ export interface RecommendResponse {
   };
   bands: RuleResult;
   comparison: Record<"recommended" | "steady" | "age" | "cautious", { name: string; summary: RuleSummary }>;
+  career_path?: CareerPoint[];
+  pension_info?: PensionInfo;
+  theory_shares?: TheoryShares;
   deterministic_trace?: DeterministicTraceRow[];
   search: {
     n_candidates: number;

@@ -174,6 +174,7 @@ export function EndUserView({
     Math.min(market.accrual_cap, market.accrual * serviceYears) * market.pensionable_share;
 
   const estimatedPensionAtRetire = useMemo(() => {
+    if (rec?.pension_info) return rec.pension_info.pension;
     const trace = rec?.deterministic_trace;
     if (trace) {
       const firstRet = trace.find((row) => !row.working);
@@ -689,11 +690,13 @@ export function EndUserView({
               onClick={() => onInspect("income_pension")}
             />
           </div>
-          <div className="lp-seg" role="group" aria-label="Pay outlook">
+          <div className="lp-seg-grid" role="group" aria-label="Pay outlook">
             {(
               [
-                ["grow", "Pay grows (+1%/yr)"],
-                ["flat", "Flat (real)"],
+                ["career", "Teacher 657"],
+                ["public", "Public (Aktuğ)"],
+                ["grow", "Old +1%/yr"],
+                ["flat", "Flat real"],
               ] as [PayScenarioId, string][]
             ).map(([id, label]) => (
               <button
