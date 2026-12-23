@@ -104,3 +104,32 @@ def test_recommend_endpoint():
 def test_recommend_rejects_bad_inputs():
     bad = replace(TEACHER_FAMILY, retire_age=30)
     assert client.post("/recommend", json={"household": asdict(bad)}).status_code == 422
+
+
+def test_recommend_returns_all_grid_candidates_trace_and_supports_overrides():
+    res = client.post(
+        "/recommend",
+        json={
+            "household": asdict(TEACHER_FAMILY),
+            "n_paths": 150,
+            "max_short_share": 0.10,
+            "overrides": {"score": {"beta": 0.99, "bequest_weight": 1.0}},
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    candidates = data["search"]["candidates"]
+    assert len(candidates) == len(SEARCH_SAVING_RATES) * len(SEARCH_GLIDE_STARTS)
+    selected = [c for c in candidates if c["selected"]]
+    assert len(selected) == 1
+    assert selected[0]["saving_rate"] == data["rule"]["saving_rate"]
+    assert selected[0]["glide_start"] == data["rule"]["glide_start"]
+    assert data["score_config"]["beta"] == 0.99
+    assert data["search"]["max_short_share"] == 0.10
+
+    trace = data["deterministic_trace"]
+    assert len(trace) == data["market"]["end_age"] - TEACHER_FAMILY.age + 1
+    # Verify exact Equation 1 consistency on every single row of the audit ledger.
+    for row in trace:
+        assert row["invested"] == pytest.approx(row["wealth_start"] + row["income"] - row["consumption"])
+        assert row["wealth_end"] == pytest.approx(row["invested"] * (1.0 + row["portfolio_return"]))

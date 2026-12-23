@@ -2,7 +2,7 @@
 
 Bu dosya Bekir ile Ömer'in ortak defteri. Neler konuşuldu, hangi kararlar alındı, kim neyi değiştirdi, hepsi burada. Kodda bir değişiklik yapan herkes, PR'ını açmadan önce en alttaki **Çalışma günlüğü** bölümüne bir kayıt ekler (şablon aşağıda).
 
-Son güncelleme: 1 Aralık 2026 (Bekir, "Bu yılki planın" öneri kartı)
+Son güncelleme: 23 Aralık 2026 (Ömer, iki modlu Planlayıcı + Araştırma & Model Laboratuvarı arayüzü)
 
 ---
 
@@ -172,6 +172,18 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 23.12.2026 — Ömer — İki modlu arayüz (Son Kullanıcı Planlayıcı + Araştırma & Model Laboratuvarı) ve tıklanabilir formül şeffaflığı
+- **Ne değişti:**
+    - Uygulama tek çatı altında iki moda ayrıldı (`WorkspaceApp.tsx`): **Planner (End-User View)** ve **Research & Model Lab (`#/research`)**; eski sayfa `/#/classic` korunuyor.
+    - Planlayıcı sayfasına `POST /recommend` kişiselleştirilmiş öneri kartı entegre edildi; her aksiyon kutusu, KPI kartı ve grafikte tıklanabilir **Formula & Provenance çekmecesi (`ExplainDrawer.tsx`)** eklendi (sembolik formül + bu hanenin canlı sayıları + kaynak/kural sınıflandırması + teori bağlantısı + Araştırma Laboratuvarına direkt geçiş).
+    - **Araştırma Laboratuvarı (`ResearchView.tsx`)** aşamalı açılım (progressive disclosure) prensibiyle sadeleştirildi: sol sabit şeritte 4 hazır deney + kategorize edilmiş sürgüler (`Preferences` / `Income` / `Markets` — tek seferde 3–4 temiz kontrol), sağ üstte 4 net Son Kullanıcı metriği + canlı baseline farkları ve altında 5 odaklanmış sekme: *Overview* (tek geniş ana grafik `Savings` / `Income & 5510` / `Stock Share` + baseline kesikli çizgi + tıklanabilir 5 adımlı akış), *Formulas* (saf matematik + canlı değerler, açıklamalar katlanabilir `Why?` içinde), *Policy Search* (7×5 ısı haritası + baseline karşılaştırması), *Theory & Sources* (3 satır teori özeti + tıklayınca açılan gerekçe/sınır satırları) ve *Audit Ledger* (tek satır el hesabı kanıtı + hesap defteri).
+    - `api/main.py` geriye dönük uyumlu şekilde genişletildi: opsiyonel `overrides` (`market`, `pay`, `score`) ve `max_short_share`, gelir yüzdelikleri (`income_p5/p50/p95`), tüm 35 grid adayı (`search.candidates`) ve Python doğrulamalı `deterministic_trace`. `DEFAULT_HOUSEHOLD` TÜİK kalibrasyonuna (647k/129k) eşitlendi, `vite.config.ts`'ye `/recommend` proxy eklendi.
+    - 31 backend testi (`pytest`) ve 14 frontend testi (`vitest`) + `tsc` + production build geçti; canlı tarayıcı doğrulaması yapıldı.
+- **Neden:** Hocanın 16 Aralık geri bildirimi — son kullanıcı + sistemin iç yüzünü gösteren araştırma alanı, tıklanabilir veri/formül şeffaflığı, teorik çerçeve (Merton 1969, CGM 2005) ve parametre/varyans gerekçelendirmesi.
+- **Dosyalar:** `api/main.py`, `tests/test_api.py`, `tests/test_recommend.py`, `frontend/vite.config.ts`, `frontend/src/main.tsx`, `frontend/src/types.ts`, `frontend/src/format.ts`, `frontend/src/format.test.ts`, `frontend/src/App.tsx`, `frontend/src/WorkspaceApp.tsx`, `frontend/src/workspace.css`, `frontend/src/explainTopics.ts`, `frontend/src/components/MathFormula.tsx`, `frontend/src/components/ExplainDrawer.tsx`, `frontend/src/planner/EndUserView.tsx`, `frontend/src/research/ResearchView.tsx`, `docs/NOTLAR.md`
+- **PR:** (açılacak)
+- **Açık kalan / dikkat:** Bekir'in Türkiye öğretmen kariyer/terfi (derece-kademe, Uzman/Başöğretmen) maaş modeli ve `TEACHER_FAMILY` derece/yaş düzeltmesi birleştirildiğinde Araştırma Laboratuvarındaki Diagnostic A gelir grafiği ve Denklem 2 otomatik olarak yeni profili gösterecek şekilde hazırlandı.
 
 ### 01.12.2026 — Ömer — Sunum kanıt ekran görüntüleri ve Slayt 8–10 güncellendi
 - **Ne değişti:** Eski/imleçli uygulama ekran görüntüsü (`image5.jpg`) güncel `/#/classic` öneri kartı ve grafiğini tam gösteren temiz ekran görüntüsüyle (`11-app-this-year-plan.jpg`) değiştirildi. Slayt 8 sağ alt panele FastAPI OpenAPI (`/docs`) ve 40 otomatik test (`29 pytest + 11 vitest`) + Docker doğrulama görüntüsü (`12-tests-and-openapi.jpg`) eklendi; PR/CI sayıları güncellendi (`15 PR / 14 merged`, `54 CI run`). Slayt 10'daki "new random futures" maddesi fresh-path zaten çalıştığı için "more households and market scenarios" olarak düzeltildi. Yalnızca Ömer'in Slayt 8, 9, 10 konuşma notları güncellendi (Bekir'in slayt ve notlarına dokunulmadı).

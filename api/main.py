@@ -5,10 +5,10 @@ Run from the project folder:
 Then open http://127.0.0.1:8000 for the interface, or http://127.0.0.1:8000/docs
 for the generated OpenAPI documentation.
 """
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
@@ -17,18 +17,21 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 
 from lifecycle_sim import (
-    BASELINES, EXAMPLE_HOUSEHOLDS, PAY_FLAT, PAY_GROWS, Household, Market, Rule, draw_futures, simulate, summarize,
+    BASELINES, EXAMPLE_HOUSEHOLDS, PAY_FLAT, PAY_GROWS, Household, Market, PayScenario, Rule,
+    draw_futures, fixed_futures, simulate, summarize,
 )
-from lifecycle_sim.recommend import MAX_SHORT_SHARE, SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, fresh_seed, recommend
-from lifecycle_sim.score import DEFAULT_SCORE_CONFIG, score_result
+from lifecycle_sim.recommend import (
+    MAX_SHORT_SHARE, SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, fresh_seed, recommend,
+)
+from lifecycle_sim.score import DEFAULT_SCORE_CONFIG, ScoreConfig, score_result
 
-MAX_YEARS = 80
+MAX_YEARS = 95
 MARKET = Market()
 ROOT_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT_DIR / "web"
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
 
-app = FastAPI(title="Lifecycle simulator", version="0.1.0",
+app = FastAPI(title="Lifecycle simulator", version="0.2.0",
               description="Compares saving rules for a household on the same simulated futures.")
 # Lets a React dev server on another port call the API.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -60,31 +63,96 @@ class RuleIn(BaseModel):
     withdrawal_rate: float = Field(0.05, ge=0, le=1)
 
 
+class MarketOverridesIn(BaseModel):
+    """Optional market and institutional assumption overrides for Research Lab sensitivity checks."""
+    end_age: Optional[int] = Field(None, ge=75, le=100)
+    equity_mean: Optional[float] = Field(None, ge=-0.10, le=0.20)
+    equity_vol: Optional[float] = Field(None, ge=0.01, le=0.60)
+    safe_return: Optional[float] = Field(None, ge=-0.05, le=0.15)
+    pensionable_share: Optional[float] = Field(None, ge=0.20, le=1.0)
+    child_years: Optional[int] = Field(None, ge=0, le=30)
+
+
+class PayOverridesIn(BaseModel):
+    """Optional labor-income growth and shock volatility overrides for sensitivity checks."""
+    real_growth: Optional[float] = Field(None, ge=-0.05, le=0.10)
+    shock_vol: Optional[float] = Field(None, ge=0.0, le=0.30)
+
+
+class ScoreOverridesIn(BaseModel):
+    """Optional CRRA preference overrides for sensitivity checks."""
+    gamma: Optional[float] = Field(None, ge=0.5, le=10.0)
+    beta: Optional[float] = Field(None, ge=0.85, le=1.0)
+    c_floor: Optional[float] = Field(None, ge=0.1, le=100.0)
+    bequest_weight: Optional[float] = Field(None, ge=0.0, le=5.0)
+
+
+class ModelOverridesIn(BaseModel):
+    market: Optional[MarketOverridesIn] = None
+    pay: Optional[PayOverridesIn] = None
+    score: Optional[ScoreOverridesIn] = None
+
+
 class SimulateIn(BaseModel):
     household: HouseholdIn = HouseholdIn()
     custom_rule: RuleIn = RuleIn()
     pay_scenario: Literal["grow", "flat"] = "grow"
     seed: int = Field(2026, ge=0)
     n_paths: int = Field(1000, ge=10, le=5000)
+    overrides: Optional[ModelOverridesIn] = None
 
 
-@lru_cache(maxsize=8)
-def futures_for(seed: int, n_paths: int):
-    """The same seed always gives the same futures, and every rule uses them."""
-    return draw_futures(seed, n_paths, MAX_YEARS, MARKET)
+def _resolve_params(
+    pay_key: str,
+    overrides: Optional[ModelOverridesIn],
+) -> tuple[Market, PayScenario, ScoreConfig]:
+    """Merge optional Research Lab overrides onto the baseline model defaults."""
+    market = MARKET
+    pay = PAY_FLAT if pay_key == "flat" else PAY_GROWS
+    score_cfg = DEFAULT_SCORE_CONFIG
+    if overrides is None:
+        return market, pay, score_cfg
+
+    if overrides.market is not None:
+        updates = overrides.market.model_dump(exclude_none=True)
+        if updates:
+            market = replace(market, **updates)
+
+    if overrides.pay is not None:
+        updates = overrides.pay.model_dump(exclude_none=True)
+        if updates:
+            pay = replace(pay, name=f"{pay.name} (custom)", **updates)
+
+    if overrides.score is not None:
+        updates = overrides.score.model_dump(exclude_none=True)
+        if updates:
+            score_cfg = replace(score_cfg, **updates)
+
+    return market, pay, score_cfg
 
 
-def _bands(h: Household, rule: Rule, pay, fut) -> dict:
-    r = simulate(h, rule, MARKET, pay, fut)
+@lru_cache(maxsize=32)
+def futures_for(seed: int, n_paths: int, equity_mean: float = MARKET.equity_mean, equity_vol: float = MARKET.equity_vol):
+    """The same seed + equity parameters always give the same futures across rules."""
+    market = Market(equity_mean=equity_mean, equity_vol=equity_vol)
+    return draw_futures(seed, n_paths, MAX_YEARS, market)
+
+
+def _bands(h: Household, rule: Rule, m: Market, pay: PayScenario, fut, cfg: ScoreConfig) -> dict:
+    r = simulate(h, rule, m, pay, fut)
     s = summarize(h, r)
-    sc = score_result(r, DEFAULT_SCORE_CONFIG)
+    sc = score_result(r, cfg)
     q = np.percentile(r.wealth, [5, 25, 50, 75, 95], axis=0)
+    inc_q = np.percentile(r.income, [5, 50, 95], axis=0)
     lo, hi = s["share_paths_short_ci"]
     return {
         "name": rule.name,
         "ages": list(range(h.age, h.age + r.wealth.shape[1])),   # includes the final year-end
         "wealth_p5": q[0].tolist(), "wealth_p25": q[1].tolist(), "wealth_p50": q[2].tolist(),
         "wealth_p75": q[3].tolist(), "wealth_p95": q[4].tolist(),
+        "income_p5": inc_q[0].tolist(),
+        "income_p50": inc_q[1].tolist(),
+        "income_p95": inc_q[2].tolist(),
         "consumption_median": np.median(r.consumption, axis=0).tolist(),
         "equity_weight": r.equity_weight.tolist(),
         "need": r.need.tolist(),
@@ -107,22 +175,57 @@ def _bands(h: Household, rule: Rule, pay, fut) -> dict:
     }
 
 
+def _deterministic_trace(h: Household, rule: Rule, m: Market, pay: PayScenario) -> list[dict]:
+    """Exact year-by-year ledger at expected equity return and zero pay shock for auditing."""
+    n_years = m.end_age - h.age + 1
+    det_pay = PayScenario(pay.name, real_growth=pay.real_growth, shock_vol=0.0)
+    det_fut = fixed_futures([m.equity_mean] * n_years, n_paths=1)
+    r = simulate(h, rule, m, det_pay, det_fut)
+    rows: list[dict] = []
+    for t in range(n_years):
+        age = int(r.ages[t])
+        w_start = float(r.wealth[0, t])
+        inc = float(r.income[0, t])
+        need = float(r.need[t])
+        cons = float(r.consumption[0, t])
+        w_eq = float(r.equity_weight[t])
+        port_ret = w_eq * m.equity_mean + (1.0 - w_eq) * m.safe_return
+        rows.append({
+            "t": t,
+            "age": age,
+            "working": age < h.retire_age,
+            "wealth_start": w_start,
+            "income": inc,
+            "need": need,
+            "consumption": cons,
+            "saved": inc - cons,
+            "invested": w_start + inc - cons,
+            "equity_weight": w_eq,
+            "portfolio_return": port_ret,
+            "wealth_end": float(r.wealth[0, t + 1]),
+            "shortfall": bool(r.shortfall[0, t]),
+        })
+    return rows
+
+
 @app.post("/simulate")
 def run_simulation(req: SimulateIn) -> dict:
     """Run the three baseline rules and the custom rule on the same futures."""
     h = Household(**req.household.model_dump())
-    pay = PAY_FLAT if req.pay_scenario == "flat" else PAY_GROWS
-    fut = futures_for(req.seed, req.n_paths)
+    market, pay, score_cfg = _resolve_params(req.pay_scenario, req.overrides)
+    if market.end_age < h.age:
+        raise HTTPException(status_code=422, detail="end_age must be at least household age")
+    fut = futures_for(req.seed, req.n_paths, market.equity_mean, market.equity_vol)
     c = req.custom_rule
     rules = dict(BASELINES)
     rules["custom"] = Rule("Your rule", c.saving_rate, c.equity_share, c.withdrawal_rate)
     return {
         "seed": req.seed,
         "n_paths": req.n_paths,
-        "market": asdict(MARKET),
+        "market": asdict(market),
         "pay_scenario": asdict(pay),
-        "score_config": asdict(DEFAULT_SCORE_CONFIG),
-        "rules": {key: _bands(h, rule, pay, fut) for key, rule in rules.items()},
+        "score_config": asdict(score_cfg),
+        "rules": {key: _bands(h, rule, market, pay, fut, score_cfg) for key, rule in rules.items()},
     }
 
 
@@ -131,24 +234,53 @@ class RecommendIn(BaseModel):
     pay_scenario: Literal["grow", "flat"] = "grow"
     seed: int = Field(2026, ge=0)
     n_paths: int = Field(1000, ge=10, le=5000)
+    max_short_share: float = Field(MAX_SHORT_SHARE, ge=0.0, le=1.0)
+    overrides: Optional[ModelOverridesIn] = None
 
 
 @lru_cache(maxsize=64)
-def _recommend_cached(h: Household, pay_key: str, seed: int, n_paths: int) -> dict:
-    pay = PAY_FLAT if pay_key == "flat" else PAY_GROWS
-    rec = recommend(h, MARKET, pay, futures_for(seed, n_paths))
+def _recommend_cached(
+    h: Household,
+    market: Market,
+    pay: PayScenario,
+    score_cfg: ScoreConfig,
+    max_short_share: float,
+    seed: int,
+    n_paths: int,
+) -> dict:
+    search_fut = futures_for(seed, n_paths, market.equity_mean, market.equity_vol)
+    rec = recommend(h, market, pay, search_fut, cfg=score_cfg, max_short_share=max_short_share)
     fseed = fresh_seed(seed)
-    fresh = futures_for(fseed, n_paths)
+    fresh = futures_for(fseed, n_paths, market.equity_mean, market.equity_vol)
     rule = rec.rule
-    best = _bands(h, rule, pay, fresh)   # re-tested on futures the search never saw
+    best = _bands(h, rule, market, pay, fresh, score_cfg)   # re-tested on futures the search never saw
     comparison = {"recommended": {"name": rule.name, "summary": best["summary"]}}
     for key, base in BASELINES.items():
-        comparison[key] = {"name": base.name, "summary": _bands(h, base, pay, fresh)["summary"]}
+        comparison[key] = {"name": base.name, "summary": _bands(h, base, market, pay, fresh, score_cfg)["summary"]}
 
     ret_idx = min(len(best["ages"]) - 1, max(0, h.retire_age - h.age))
     plan = asdict(rec.this_year)
-    top = sorted(rec.search.candidates, key=lambda c: c.score, reverse=True)[:5]
+    sorted_by_score = sorted(rec.search.candidates, key=lambda c: c.score, reverse=True)
+    top = sorted_by_score[:5]
+    all_candidates = [
+        {
+            "name": c.rule.name,
+            "saving_rate": c.rule.saving_rate,
+            "glide_start": c.rule.glide_start,
+            "score": c.score,
+            "certainty_equivalent": c.certainty_equivalent,
+            "share_paths_short": c.share_paths_short,
+            "feasible": c.share_paths_short <= max_short_share + 1e-12,
+            "selected": (
+                c.rule.saving_rate == rule.saving_rate and c.rule.glide_start == rule.glide_start
+            ),
+        }
+        for c in rec.search.candidates
+    ]
     return {
+        "market": asdict(market),
+        "pay_scenario": asdict(pay),
+        "score_config": asdict(score_cfg),
         "rule": {
             "name": rule.name, "saving_rate": rule.saving_rate, "glide_start": rule.glide_start,
             "withdrawal_rate": rule.withdrawal_rate,
@@ -163,11 +295,12 @@ def _recommend_cached(h: Household, pay_key: str, seed: int, n_paths: int) -> di
         },
         "bands": best,
         "comparison": comparison,
+        "deterministic_trace": _deterministic_trace(h, rule, market, pay),
         "search": {
             "n_candidates": rec.search.n_evaluated,
             "n_feasible": rec.n_feasible,
             "constraint_met": rec.constraint_met,
-            "max_short_share": MAX_SHORT_SHARE,
+            "max_short_share": max_short_share,
             "saving_rates": list(SEARCH_SAVING_RATES),
             "glide_starts": list(SEARCH_GLIDE_STARTS),
             "search_seed": seed, "fresh_seed": fseed, "n_paths": n_paths,
@@ -175,6 +308,7 @@ def _recommend_cached(h: Household, pay_key: str, seed: int, n_paths: int) -> di
             "top": [{"name": c.rule.name, "saving_rate": c.rule.saving_rate,
                      "glide_start": c.rule.glide_start, "certainty_equivalent": c.certainty_equivalent,
                      "share_paths_short": c.share_paths_short} for c in top],
+            "candidates": all_candidates,
         },
     }
 
@@ -182,9 +316,14 @@ def _recommend_cached(h: Household, pay_key: str, seed: int, n_paths: int) -> di
 @app.post("/recommend")
 def recommend_this_year(req: RecommendIn) -> dict:
     """Search a small grid of glide-path rules for this household, re-test the best one on
-    fresh futures, and return this year's plan (save, spend, stocks, bonds)."""
+    fresh futures, and return this year's plan (save, spend, stocks, bonds) plus audit details."""
     h = Household(**req.household.model_dump())
-    return _recommend_cached(h, req.pay_scenario, req.seed, req.n_paths)
+    market, pay, score_cfg = _resolve_params(req.pay_scenario, req.overrides)
+    if market.end_age < h.age:
+        raise HTTPException(status_code=422, detail="end_age must be at least household age")
+    return _recommend_cached(
+        h, market, pay, score_cfg, req.max_short_share, req.seed, req.n_paths
+    )
 
 
 @app.get("/households")

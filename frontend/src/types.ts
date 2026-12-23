@@ -19,12 +19,40 @@ export interface CustomRuleParams {
   withdrawal_rate: number;
 }
 
+export interface MarketOverrides {
+  end_age?: number;
+  equity_mean?: number;
+  equity_vol?: number;
+  safe_return?: number;
+  pensionable_share?: number;
+  child_years?: number;
+}
+
+export interface PayOverrides {
+  real_growth?: number;
+  shock_vol?: number;
+}
+
+export interface ScoreOverrides {
+  gamma?: number;
+  beta?: number;
+  c_floor?: number;
+  bequest_weight?: number;
+}
+
+export interface ModelOverrides {
+  market?: MarketOverrides;
+  pay?: PayOverrides;
+  score?: ScoreOverrides;
+}
+
 export interface SimulateRequest {
   household: Household;
   custom_rule: CustomRuleParams;
   pay_scenario: PayScenarioId;
   seed: number;
   n_paths: number;
+  overrides?: ModelOverrides;
 }
 
 export interface MarketParams {
@@ -51,6 +79,26 @@ export interface ScoreConfigParams {
   bequest_weight: number;
 }
 
+export const DEFAULT_MARKET: MarketParams = {
+  end_age: 90,
+  equity_mean: 0.04,
+  equity_vol: 0.24,
+  safe_return: 0.02,
+  accrual: 0.02,
+  accrual_cap: 0.9,
+  pensionable_share: 0.7,
+  child_years: 15,
+};
+
+export const DEFAULT_SCORE_CONFIG: ScoreConfigParams = {
+  gamma: 2.0,
+  beta: 0.97,
+  c_floor: 1.0,
+  bequest_weight: 0.0,
+};
+
+export const DEFAULT_MAX_SHORT_SHARE = 0.05;
+
 export interface RuleSummary {
   median_wealth_at_retirement: number;
   p5_wealth_at_retirement: number;
@@ -76,6 +124,9 @@ export interface RuleResult {
   wealth_p50: number[];
   wealth_p75: number[];
   wealth_p95: number[];
+  income_p5?: number[];
+  income_p50?: number[];
+  income_p95?: number[];
   consumption_median: number[];
   equity_weight?: number[];
   need: number[];
@@ -113,8 +164,8 @@ export const DEFAULT_HOUSEHOLD: Household = {
   income: 1057,
   partner_income: 0,
   wealth: 300,
-  spending_need: 750,
-  need_per_child: 100,
+  spending_need: 647,
+  need_per_child: 129,
   children: 2,
 };
 
@@ -160,6 +211,8 @@ export interface RecommendRequest {
   pay_scenario: PayScenarioId;
   seed: number;
   n_paths: number;
+  max_short_share?: number;
+  overrides?: ModelOverrides;
 }
 
 export interface YearPlan {
@@ -185,7 +238,37 @@ export interface RecommendedRule {
   equity_at_retirement: number;
 }
 
+export interface GridCandidateItem {
+  name: string;
+  saving_rate: number;
+  glide_start: number;
+  score: number;
+  certainty_equivalent: number;
+  share_paths_short: number;
+  feasible: boolean;
+  selected: boolean;
+}
+
+export interface DeterministicTraceRow {
+  t: number;
+  age: number;
+  working: boolean;
+  wealth_start: number;
+  income: number;
+  need: number;
+  consumption: number;
+  saved: number;
+  invested: number;
+  equity_weight: number;
+  portfolio_return: number;
+  wealth_end: number;
+  shortfall: boolean;
+}
+
 export interface RecommendResponse {
+  market?: MarketParams;
+  pay_scenario?: PayScenarioParams;
+  score_config?: ScoreConfigParams;
   rule: RecommendedRule;
   this_year: YearPlan;
   retirement: {
@@ -198,6 +281,7 @@ export interface RecommendResponse {
   };
   bands: RuleResult;
   comparison: Record<"recommended" | "steady" | "age" | "cautious", { name: string; summary: RuleSummary }>;
+  deterministic_trace?: DeterministicTraceRow[];
   search: {
     n_candidates: number;
     n_feasible: number;
@@ -209,5 +293,13 @@ export interface RecommendResponse {
     fresh_seed: number;
     n_paths: number;
     runtime_seconds: number;
+    top?: {
+      name: string;
+      saving_rate: number;
+      glide_start: number;
+      certainty_equivalent: number;
+      share_paths_short: number;
+    }[];
+    candidates?: GridCandidateItem[];
   };
 }

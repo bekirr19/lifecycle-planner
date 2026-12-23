@@ -45,7 +45,7 @@ export function formatScore(x: number): string {
   return x.toFixed(2);
 }
 
-export type SourceKind = "user" | "published" | "review" | "setting";
+export type SourceKind = "user" | "published" | "design" | "review" | "setting";
 
 export interface SourceLink {
   label: string;
@@ -58,6 +58,7 @@ export interface AssumptionRow {
   unit: string;
   source: SourceKind;
   basis: string;
+  limitation?: string;
   links?: SourceLink[];
 }
 

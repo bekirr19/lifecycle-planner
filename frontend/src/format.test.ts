@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateHousehold } from "./api";
+import { buildExplainContent, buildGovernanceRows, ExplainTopicId } from "./explainTopics";
 import {
   buildAssumptionRows,
   formatMoney,
@@ -10,7 +11,7 @@ import {
   monthlyToYearly,
   yearlyToMonthly,
 } from "./format";
-import { DEFAULT_HOUSEHOLD, ExampleHousehold, MarketParams } from "./types";
+import { DEFAULT_HOUSEHOLD, DEFAULT_SCORE_CONFIG, ExampleHousehold, MarketParams } from "./types";
 
 const SAMPLE_MARKET: MarketParams = {
   end_age: 90,
@@ -130,5 +131,52 @@ describe("recommendation card formatting", () => {
   it("shows a yearly saving as a monthly amount", () => {
     expect(formatPerMonth(52.85)).toBe("4.4k TL");
     expect(formatPerMonth(1200)).toBe("100k TL");
+  });
+});
+
+describe("transparency drawer and governance provenance", () => {
+  it("keeps DEFAULT_HOUSEHOLD synced with TÜİK-calibrated teacher family", () => {
+    expect(DEFAULT_HOUSEHOLD.spending_need).toBe(647);
+    expect(DEFAULT_HOUSEHOLD.need_per_child).toBe(129);
+  });
+
+  it("builds complete formula and live provenance content for every inspectable topic", () => {
+    const topics: ExplainTopicId[] = [
+      "this_year_save",
+      "this_year_spend",
+      "asset_split",
+      "wealth_projection",
+      "shortfall_risk",
+      "crra_score",
+      "grid_search",
+      "income_pension",
+    ];
+    for (const topic of topics) {
+      const content = buildExplainContent(topic, {
+        household: DEFAULT_HOUSEHOLD,
+        selectedRule: "age",
+        sim: null,
+        rec: null,
+      });
+      expect(content.liveSteps.length).toBeGreaterThanOrEqual(2);
+      expect(content.provenance.length).toBeGreaterThanOrEqual(2);
+      expect(content.theoryNote.length).toBeGreaterThan(20);
+    }
+  });
+
+  it("classifies both behavioral rules and parameters in the governance matrix", () => {
+    const rows = buildGovernanceRows({
+      household: DEFAULT_HOUSEHOLD,
+      market: SAMPLE_MARKET,
+      payScenario: { name: "Pay grows", real_growth: 0.01, shock_vol: 0.02 },
+      scoreConfig: DEFAULT_SCORE_CONFIG,
+      maxShortShare: 0.05,
+      nPaths: 1000,
+      seed: 2026,
+    });
+    expect(rows.some((r) => r.source === "design")).toBe(true);
+    expect(rows.some((r) => r.source === "published")).toBe(true);
+    expect(rows.some((r) => r.source === "review")).toBe(true);
+    expect(rows.some((r) => r.item.includes("shock volatility"))).toBe(true);
   });
 });

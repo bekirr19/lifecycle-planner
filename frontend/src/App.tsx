@@ -37,6 +37,7 @@ const INITIAL_CUSTOM_RULE: CustomRuleParams = {
 const SOURCE_LABELS: Record<SourceKind, string> = {
   user: "Your input",
   published: "Published / calculator",
+  design: "Our model rule",
   review: "Assumption — advisor review",
   setting: "Simulation setting",
 };

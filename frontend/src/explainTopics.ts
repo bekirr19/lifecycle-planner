@@ -1,0 +1,729 @@
+import { formatGlide, formatMoney, formatPct, formatPerMonth, formatYearlyMoney, SourceKind } from "./format";
+import { FormulaId } from "./components/MathFormula";
+import {
+  DEFAULT_MARKET,
+  DEFAULT_MAX_SHORT_SHARE,
+  DEFAULT_SCORE_CONFIG,
+  Household,
+  MarketParams,
+  PayScenarioParams,
+  RecommendResponse,
+  RuleId,
+  ScoreConfigParams,
+  SimulateResponse,
+} from "./types";
+
+export type ResearchSectionId =
+  | "theory"
+  | "formulas"
+  | "rules-provenance"
+  | "optimization"
+  | "sensitivity"
+  | "ledger";
+
+export type ExplainTopicId =
+  | "this_year_save"
+  | "this_year_spend"
+  | "asset_split"
+  | "wealth_projection"
+  | "shortfall_risk"
+  | "crra_score"
+  | "grid_search"
+  | "income_pension";
+
+export interface ExplainContext {
+  household: Household;
+  selectedRule: RuleId;
+  sim: SimulateResponse | null;
+  rec: RecommendResponse | null;
+}
+
+export interface LiveStep {
+  label: string;
+  expression: string;
+  result: string;
+}
+
+export interface ProvenanceBadge {
+  item: string;
+  source: SourceKind;
+  detail: string;
+}
+
+export interface ExplainContent {
+  id: ExplainTopicId;
+  title: string;
+  kicker: string;
+  plainSummary: string;
+  formulaId: FormulaId;
+  researchSection: ResearchSectionId;
+  liveSteps: LiveStep[];
+  provenance: ProvenanceBadge[];
+  theoryNote: string;
+}
+
+export interface GovernanceRow {
+  item: string;
+  category: "parameter" | "rule";
+  value: string;
+  source: SourceKind;
+  whoDecided: string;
+  rationale: string;
+  limitation: string;
+  links?: { label: string; href: string }[];
+}
+
+export const SOURCE_BADGE_LABELS: Record<SourceKind, string> = {
+  user: "User input",
+  published: "Published / Law",
+  design: "Our model rule",
+  review: "Assumption — advisor review",
+  setting: "Simulation setting",
+};
+
+function activeMarket(ctx: ExplainContext): MarketParams {
+  return ctx.rec?.market ?? ctx.sim?.market ?? DEFAULT_MARKET;
+}
+
+function activeScore(ctx: ExplainContext): ScoreConfigParams {
+  return ctx.rec?.score_config ?? ctx.sim?.score_config ?? DEFAULT_SCORE_CONFIG;
+}
+
+function activePay(ctx: ExplainContext): PayScenarioParams {
+  return (
+    ctx.rec?.pay_scenario ??
+    ctx.sim?.pay_scenario ?? { name: "Pay grows", real_growth: 0.01, shock_vol: 0.02 }
+  );
+}
+
+export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext): ExplainContent {
+  const h = ctx.household;
+  const mk = activeMarket(ctx);
+  const sc = activeScore(ctx);
+  const pay = activePay(ctx);
+  const rec = ctx.rec;
+  const plan = rec?.this_year;
+  const rule = rec?.rule;
+  const totalPay = h.income + h.partner_income;
+  const totalNeed = h.spending_need + h.children * h.need_per_child;
+  const serviceYears = Math.max(0, h.retire_age - h.service_start_age);
+  const accrualRate = Math.min(mk.accrual_cap, mk.accrual * serviceYears);
+  const effectivePensionShare = accrualRate * mk.pensionable_share;
+
+  switch (topic) {
+    case "this_year_save": {
+      const targetRate = rule ? rule.saving_rate : 0.1;
+      const usedRate = plan ? plan.saving_rate_used : targetRate;
+      const saveAmount = plan ? plan.save : totalPay * targetRate;
+      const working = plan ? plan.working : h.age < h.retire_age;
+
+      return {
+        id: topic,
+        title: working ? "How this year's saving amount is calculated" : "How retirement withdrawal is calculated",
+        kicker: "Cash-flow decision · Year 0",
+        plainSummary: working
+          ? "While working, the rule targets a fixed share of net pay to save, but never pushes this year's spending below the household's stated need (need protection guard)."
+          : "After retirement, the household lives on its simplified Law 5510 pension plus a fixed percentage withdrawal from accumulated savings.",
+        formulaId: "policy",
+        researchSection: "formulas",
+        liveSteps: working
+          ? [
+              {
+                label: "Household net pay (Y₀)",
+                expression: `${formatYearlyMoney(h.income)} own + ${formatYearlyMoney(h.partner_income)} partner`,
+                result: formatYearlyMoney(totalPay),
+              },
+              {
+                label: "Target saving rate from policy search (s*)",
+                expression: `${formatPct(targetRate)} × ${formatYearlyMoney(totalPay)}`,
+                result: formatYearlyMoney(totalPay * targetRate),
+              },
+              {
+                label: "Spending need this year (N₀)",
+                expression: `${formatYearlyMoney(h.spending_need)} base + ${h.children} × ${formatYearlyMoney(h.need_per_child)}`,
+                result: formatYearlyMoney(totalNeed),
+              },
+              {
+                label: "Need protection guard",
+                expression: plan?.need_guard_binding
+                  ? `Binding: max spending floor cuts saving to ${formatPct(usedRate)}`
+                  : `Not binding: spending (${formatYearlyMoney(totalPay - saveAmount)}) ≥ need (${formatYearlyMoney(totalNeed)})`,
+                result: `${formatYearlyMoney(saveAmount)} / yr (${formatPerMonth(saveAmount)} / mo)`,
+              },
+            ]
+          : [
+              {
+                label: "Annual 5510 pension (Y_ret)",
+                expression: `${formatPct(accrualRate)} × ${formatPct(mk.pensionable_share)} × ${formatYearlyMoney(totalPay)}`,
+                result: formatYearlyMoney(plan?.income ?? effectivePensionShare * totalPay),
+              },
+              {
+                label: "Savings withdrawal",
+                expression: `${formatPct(rule?.withdrawal_rate ?? 0.04)} × ${formatYearlyMoney(h.wealth)}`,
+                result: formatYearlyMoney((rule?.withdrawal_rate ?? 0.04) * h.wealth),
+              },
+            ],
+        provenance: [
+          {
+            item: "Saving rate s*",
+            source: "design",
+            detail: "Selected from the 0%–30% bounded grid search (5% steps) maximizing CRRA utility subject to ≤ 5% shortfall risk.",
+          },
+          {
+            item: "Need protection guard (protect_need)",
+            source: "design",
+            detail: "Our rule-family design choice so high-cost child-rearing years do not trigger artificial shortfalls.",
+          },
+          {
+            item: "Retirement withdrawal rate (4%)",
+            source: "review",
+            detail: "Fixed baseline rule inspired by Bengen (1994); kept constant across search candidates to keep the grid small.",
+          },
+        ],
+        theoryNote:
+          "In Merton (1969) and Cocco, Gomes & Maenhout (2005), consumption is chosen continuously as a nonlinear function of cash-on-hand and age. Following the project specification, we approximate that behavior with an interpretable, transparent saving-rate rule guarded by household need.",
+      };
+    }
+
+    case "this_year_spend": {
+      const spend = plan ? plan.spend : Math.max(0, totalPay - totalPay * (rule?.saving_rate ?? 0.1));
+      return {
+        id: topic,
+        title: "Spending this year vs. household need",
+        kicker: "Consumption & Need · Year 0",
+        plainSummary:
+          "Consumption C₀ is whatever remains of income after saving (or pension plus 4% withdrawal if retired). Borrowing is prohibited, so C_t can never exceed W_t + Y_t.",
+        formulaId: "policy",
+        researchSection: "rules-provenance",
+        liveSteps: [
+          {
+            label: "Available income this year (Y₀)",
+            expression: h.age < h.retire_age ? "Own + partner net pay" : "Simplified 5510 pension",
+            result: formatYearlyMoney(plan?.income ?? totalPay),
+          },
+          {
+            label: "Planned spending (C₀)",
+            expression: `${formatYearlyMoney(plan?.income ?? totalPay)} − ${formatYearlyMoney(plan?.save ?? 0)} saved`,
+            result: `${formatYearlyMoney(spend)} / yr (${formatPerMonth(spend)} / mo)`,
+          },
+          {
+            label: "Spending need benchmark (N₀)",
+            expression: `${formatYearlyMoney(h.spending_need)} adults + ${h.children} × ${formatYearlyMoney(h.need_per_child)} children (for ${mk.child_years} yrs)`,
+            result: formatYearlyMoney(totalNeed),
+          },
+          {
+            label: "Shortfall check (C₀ < N₀)",
+            expression: spend < totalNeed - 1e-6 ? "Spending below need" : "Spending covers need",
+            result: spend < totalNeed - 1e-6 ? "Shortfall" : "Covered (+margin)",
+          },
+        ],
+        provenance: [
+          {
+            item: "Example household need baseline",
+            source: "published",
+            detail: "85.7% of disposable pay (TÜİK 2025 household saving rate = 14.3%), split by OECD/TÜİK equivalence scale (1.0 / 0.5 / 0.3).",
+          },
+          {
+            item: "Child-cost duration",
+            source: "review",
+            detail: `Currently ${mk.child_years} years for all children simultaneously (documented simplification).`,
+          },
+          {
+            item: "No-borrowing constraint",
+            source: "published",
+            detail: "Required by project specification: 0 ≤ C_t ≤ W_t + Y_t.",
+          },
+        ],
+        theoryNote:
+          "Per the learning guide, the spending need N_t is a benchmark to measure downside shortfalls, not a guaranteed affordable floor — if wealth plus income falls below N_t in a severe downturn, consumption is capped at available cash-on-hand.",
+      };
+    }
+
+    case "asset_split": {
+      const glideStart = rule?.glide_start ?? 100;
+      const wNow = plan ? plan.equity_weight : Math.min(1, Math.max(0, (glideStart - h.age) / 100));
+      const wRet = Math.min(1, Math.max(0, (glideStart - h.retire_age) / 100));
+      const investable = plan ? plan.savings_after : h.wealth + totalPay * 0.05;
+      return {
+        id: topic,
+        title: "Stock fund (BIST 100) vs. Government bonds (DİBS)",
+        kicker: "Portfolio Allocation & Glide Path",
+        plainSummary:
+          "Investable savings are split between a risky equity index fund (BIST 100) and a risk-free real government bond (DİBS). The equity weight starts higher while young and drops by 1 percentage point every year.",
+        formulaId: "policy",
+        researchSection: "theory",
+        liveSteps: [
+          {
+            label: "Investable savings after year-0 cash flow",
+            expression: `W₀ (${formatYearlyMoney(h.wealth)}) + save (${formatYearlyMoney(plan?.save ?? 0)})`,
+            result: formatYearlyMoney(investable),
+          },
+          {
+            label: `Glide path weight at age ${h.age}`,
+            expression: `clip((${glideStart} − ${h.age}) / 100, 0, 1)`,
+            result: `${Math.round(wNow * 100)}% stocks / ${Math.round((1 - wNow) * 100)}% bonds`,
+          },
+          {
+            label: "Stock fund allocation (BIST 100)",
+            expression: `${Math.round(wNow * 100)}% × ${formatYearlyMoney(investable)}`,
+            result: formatYearlyMoney(wNow * investable),
+          },
+          {
+            label: "Government bonds allocation (DİBS)",
+            expression: `${Math.round((1 - wNow) * 100)}% × ${formatYearlyMoney(investable)}`,
+            result: formatYearlyMoney((1 - wNow) * investable),
+          },
+          {
+            label: `Equity share at retirement (age ${h.retire_age})`,
+            expression: `clip((${glideStart} − ${h.retire_age}) / 100, 0, 1)`,
+            result: `${Math.round(wRet * 100)}% stocks`,
+          },
+        ],
+        provenance: [
+          {
+            item: "Glide path family (g − age)%",
+            source: "published",
+            detail: "Inspired by Bogle's 'age in bonds' rule and target-date funds; g ∈ {80, 90, 100, 110, 120} is searched per household.",
+          },
+          {
+            item: "BIST 100 real return & volatility",
+            source: "review",
+            detail: `Mean ${formatPct(mk.equity_mean)} (assumption for review); volatility ${formatPct(mk.equity_vol)} from Taşkıran (2026) monthly s.d. 6.84% × √12.`,
+          },
+          {
+            item: "DİBS real return",
+            source: "review",
+            detail: `${formatPct(mk.safe_return)} cautious real return (TÜİK 12-month real DİBS +3.62% to June 2026, earlier years negative).`,
+          },
+        ],
+        theoryNote:
+          "Why does stock share decline with age? In Merton (1969) without labor income, optimal risky share w* = (μ − r)/(γσ²) is constant. Cocco, Gomes & Maenhout (2005) show that for a young worker, future labor income acts like a large, bond-like implicit asset (human capital), justifying high equity exposure early on and gradual de-risking as retirement approaches.",
+      };
+    }
+
+    case "wealth_projection": {
+      const retMed = rec?.retirement.wealth_p50 ?? 0;
+      const retP5 = rec?.retirement.wealth_p5 ?? 0;
+      const nPaths = rec?.search.n_paths ?? ctx.sim?.n_paths ?? 1000;
+      const mu = Math.log(1 + mk.equity_mean) - (mk.equity_vol ** 2) / 2;
+      return {
+        id: topic,
+        title: "How projected savings & fan bands are generated",
+        kicker: "Annual Budget Equation & Monte Carlo",
+        plainSummary:
+          "Each simulated future steps year by year from today to age 90. Every year, income arrives, spending is deducted, and remaining wealth earns a blended return of random lognormal BIST 100 returns and fixed DİBS bond returns.",
+        formulaId: "budget",
+        researchSection: "formulas",
+        liveSteps: [
+          {
+            label: "Lognormal equity drift (μ)",
+            expression: `ln(1 + ${formatPct(mk.equity_mean)}) − (${formatPct(mk.equity_vol)})² / 2`,
+            result: `${(mu * 100).toFixed(2)}% log-mean`,
+          },
+          {
+            label: "Monte Carlo paths & seed",
+            expression: `${nPaths.toLocaleString("en-US")} independent paths · fresh seed ${rec?.search.fresh_seed ?? ctx.sim?.seed ?? 2026}`,
+            result: "Common random numbers",
+          },
+          {
+            label: `Median savings at age ${h.retire_age} (50th pct)`,
+            expression: "Middle path across all simulated futures (real TL)",
+            result: formatMoney(retMed),
+          },
+          {
+            label: `Downside 1-in-20 future (5th pct)`,
+            expression: "Only 5% of simulated paths end below this level",
+            result: formatMoney(retP5),
+          },
+        ],
+        provenance: [
+          {
+            item: "Budget timing equation",
+            source: "published",
+            detail: "Exact annual timing specified in the project learning guide: W_{t+1} = (W_t + Y_t − C_t)(1 + R_p).",
+          },
+          {
+            item: "Real-terms accounting (no separate inflation)",
+            source: "design",
+            detail: "All amounts are in constant Nov 2026 purchasing power; inflation risk on bonds is a known simplification.",
+          },
+          {
+            item: "Simulation horizon (end_age)",
+            source: "review",
+            detail: `Fixed end age ${mk.end_age}; stochastic mortality / longevity risk is not modelled.`,
+          },
+        ],
+        theoryNote:
+          "All rules are simulated on the exact same matrix of random shocks (common random numbers), so differences between rules reflect policy choices rather than Monte Carlo noise. Decisions at year t only see W_t, Y_t, and age — never future shocks (verified by automated no-lookahead tests).",
+      };
+    }
+
+    case "shortfall_risk": {
+      const sum = rec?.comparison.recommended.summary;
+      const pShort = sum?.share_paths_short ?? 0;
+      const pLo = sum?.share_paths_short_low ?? 0;
+      const pHi = sum?.share_paths_short_high ?? 0;
+      const maxCap = rec?.search.max_short_share ?? DEFAULT_MAX_SHORT_SHARE;
+      return {
+        id: topic,
+        title: "Chance of falling short (Downside Risk)",
+        kicker: "Shortfall Metric & 95% Confidence Interval",
+        plainSummary:
+          "A simulated future counts as 'falling short' if household spending C_t drops below basic spending need N_t in at least one year between today and end age.",
+        formulaId: "grid",
+        researchSection: "optimization",
+        liveSteps: [
+          {
+            label: "Shortfall indicator per year",
+            expression: "Shortfall_{m,t} = 1 if C_{m,t} < N_t",
+            result: `${sum ? sum.mean_shortfall_years.toFixed(1) : "0.0"} avg yrs / path`,
+          },
+          {
+            label: "Share of paths falling short at least once",
+            expression: `Across ${(rec?.search.n_paths ?? 1000).toLocaleString("en-US")} unseen fresh paths`,
+            result: formatPct(pShort),
+          },
+          {
+            label: "95% Monte Carlo confidence interval",
+            expression: "p̂ ± 1.96 · √(p̂(1 − p̂) / M)",
+            result: `${formatPct(pLo)} to ${formatPct(pHi)}`,
+          },
+          {
+            label: "Feasibility threshold in policy search",
+            expression: `Candidate rejected if shortfall > ${formatPct(maxCap)}`,
+            result: pShort <= maxCap + 1e-9 ? "Within safety cap" : "Above safety cap",
+          },
+        ],
+        provenance: [
+          {
+            item: `Shortfall cap (${formatPct(maxCap)})`,
+            source: "review",
+            detail: "Our team's risk-budget assumption during grid search; adjustable live in Research Lab.",
+          },
+          {
+            item: "95% sampling uncertainty interval",
+            source: "published",
+            detail: "Required by the specification ('report sampling uncertainty and failures').",
+          },
+        ],
+        theoryNote:
+          "Reporting both CRRA expected utility and an explicit probability-of-shortfall constraint bridges economic theory (smooth concave preferences) with practical retirement planning (avoiding severe living-standard drops).",
+      };
+    }
+
+    case "crra_score": {
+      const sum = rec?.comparison.recommended.summary;
+      return {
+        id: topic,
+        title: "CRRA Utility & Certainty-Equivalent Spending",
+        kicker: "Economic Objective Function",
+        plainSummary:
+          "CRRA (Constant Relative Risk Aversion) utility values extra consumption more when spending is low than when it is already high. Because raw utility numbers (e.g. 27.25) are hard to read, we invert the score into 'Certainty-Equivalent (CE) annual spending': the constant, risk-free yearly spending that gives the exact same lifetime satisfaction.",
+        formulaId: "crra",
+        researchSection: "sensitivity",
+        liveSteps: [
+          {
+            label: "Risk aversion (γ) & discount factor (β)",
+            expression: `γ = ${sc.gamma.toFixed(1)}, β = ${sc.beta.toFixed(2)}, floor = ${formatYearlyMoney(sc.c_floor)}, bequest λ = ${sc.bequest_weight.toFixed(1)}`,
+            result: sc.gamma === 1 ? "Log utility u(c)=ln(c)" : "Concave CRRA",
+          },
+          {
+            label: "Raw discounted lifetime score (U)",
+            expression: "Mean across all fresh paths",
+            result: sum?.draft_score !== undefined ? sum.draft_score.toFixed(3) : "—",
+          },
+          {
+            label: "Certainty-Equivalent annual spending (CE)",
+            expression: "u⁻¹(U / Σ β^t) — higher is better",
+            result:
+              sum?.draft_ce !== undefined
+                ? `${formatYearlyMoney(sum.draft_ce)} / yr (${formatPerMonth(sum.draft_ce)} / mo)`
+                : "—",
+          },
+          {
+            label: "95% CI on Certainty-Equivalent",
+            expression: "Propagated from path-level score standard error",
+            result:
+              sum?.draft_ce_low !== undefined && sum?.draft_ce_high !== undefined
+                ? `${formatYearlyMoney(sum.draft_ce_low)} – ${formatYearlyMoney(sum.draft_ce_high)}`
+                : "—",
+          },
+        ],
+        provenance: [
+          {
+            item: "CRRA utility functional form",
+            source: "published",
+            detail: "Standard lifecycle finance objective from Merton (1969) and Cocco, Gomes & Maenhout (2005).",
+          },
+          {
+            item: `γ = ${sc.gamma}, β = ${sc.beta}, λ = ${sc.bequest_weight}`,
+            source: "review",
+            detail: "Baseline calibration to confirm with advisor; notice that β = 0.97 and λ = 0 naturally favor moderate saving when 5510 pension covers ~59% of pay.",
+          },
+        ],
+        theoryNote:
+          "Higher γ makes the household penalize bad-state consumption drops more strongly (pushing toward safer portfolios and higher buffers). Higher β makes the household more patient (increasing the recommended saving rate). You can test both live in Research Lab → Sensitivity.",
+      };
+    }
+
+    case "grid_search": {
+      const s = rec?.search;
+      return {
+        id: topic,
+        title: "How the recommended rule was selected",
+        kicker: "Bounded Policy Search & Out-of-Sample Test",
+        plainSummary:
+          "Instead of hard-coding one rule, the engine exhaustively tests 35 candidate glide-path rules on the same simulated futures, filters out rules with excessive shortfall risk, picks the highest CRRA utility score, and re-tests it on brand-new unseen futures.",
+        formulaId: "grid",
+        researchSection: "optimization",
+        liveSteps: [
+          {
+            label: "Search grid (Γ)",
+            expression: `${s?.saving_rates.length ?? 7} saving rates (0%–30%) × ${s?.glide_starts.length ?? 5} glide starts (80–120)`,
+            result: `${s?.n_candidates ?? 35} candidate rules`,
+          },
+          {
+            label: "Safety filter (shortfall ≤ cap)",
+            expression: `Candidates with shortfall ≤ ${formatPct(s?.max_short_share ?? 0.05)}`,
+            result: `${s?.n_feasible ?? 0} of ${s?.n_candidates ?? 35} feasible`,
+          },
+          {
+            label: "Winner on search seed",
+            expression: `Search seed ${s?.search_seed ?? 2026} (${s ? (s.runtime_seconds * 1000).toFixed(0) : "—"} ms)`,
+            result: rec ? `Save ${formatPct(rec.rule.saving_rate)}, ${formatGlide(rec.rule.glide_start)}` : "—",
+          },
+          {
+            label: "Out-of-sample verification (fresh paths)",
+            expression: `Re-evaluated on unseen seed ${s?.fresh_seed ?? 1002029} (${s?.n_paths ?? 1000} paths)`,
+            result: "Prevents selection bias",
+          },
+        ],
+        provenance: [
+          {
+            item: "Bounded grid search + fresh-path re-test",
+            source: "published",
+            detail: "Explicitly specified in the project specification ('bounded policy search', 'compare on fresh simulation paths').",
+          },
+          {
+            item: "Grid bounds (0–30% save, glide 80–120)",
+            source: "design",
+            detail: "Compact interpretable rule family; keeps runtime ~100 ms while covering conservative to aggressive rules.",
+          },
+        ],
+        theoryNote:
+          "Why bounded grid search instead of Bellman dynamic programming? Solving the full continuous state-space Bellman equation (wealth, age, persistent income) is an optional extension in the spec; bounded policy search guarantees transparency, zero black-box instability, and instant interactive re-optimization.",
+      };
+    }
+
+    case "income_pension": {
+      return {
+        id: topic,
+        title: "Labor income evolution, variance & Law 5510 pension",
+        kicker: "Income Process & Retirement Income",
+        plainSummary:
+          "During working years, real net pay evolves with a real growth trend plus multiplicative lognormal shocks. At retirement, income switches to a simplified Turkish Law 5510 pension based on years of service and career-average net pay.",
+        formulaId: "income",
+        researchSection: "formulas",
+        liveSteps: [
+          {
+            label: "Starting household net pay (Y₀)",
+            expression: `${formatYearlyMoney(h.income)} own + ${formatYearlyMoney(h.partner_income)} partner`,
+            result: `${formatYearlyMoney(totalPay)} / yr`,
+          },
+          {
+            label: "Pay scenario parameters",
+            expression: `Real growth g_Y = ${formatPct(pay.real_growth)}/yr · shock vol σ_Y = ${formatPct(pay.shock_vol)}`,
+            result: pay.name,
+          },
+          {
+            label: "Service years counted at retirement",
+            expression: `max(0, ${h.retire_age} − ${h.service_start_age})`,
+            result: `${serviceYears} years`,
+          },
+          {
+            label: "Simplified 5510 replacement factor",
+            expression: `min(90%, 2% × ${serviceYears}) × ${formatPct(mk.pensionable_share)} pensionable share`,
+            result: `${formatPct(effectivePensionShare)} of career-avg pay`,
+          },
+        ],
+        provenance: [
+          {
+            item: `Real pay growth (${formatPct(pay.real_growth)}) & shock vol (${formatPct(pay.shock_vol)})`,
+            source: "review",
+            detail:
+              "Current placeholder assumption reflecting stable public-sector employment (low transitory shocks). Career promotion steps (grade/step & Uzman/Başöğretmen) are being researched separately for the next model upgrade.",
+          },
+          {
+            item: "Law 5510 accrual (2%/yr, max 90%)",
+            source: "published",
+            detail: "Turkish Social Insurance and General Health Insurance Law No. 5510.",
+          },
+          {
+            item: `Pensionable share (${formatPct(mk.pensionable_share)})`,
+            source: "review",
+            detail: "Simplification accounting for non-pensionable allowances (e.g. supplementary payments/ek ders).",
+          },
+        ],
+        theoryNote:
+          "Cocco, Gomes & Maenhout (2005) model labor income with a hump-shaped age polynomial plus permanent and transitory shocks. Civil servants in Türkiye have very low layoff risk compared to private-sector workers, motivating a low shock variance in the base preset — use Research Lab → Sensitivity to test higher private-sector income volatility (e.g. σ_Y = 10%).",
+      };
+    }
+  }
+}
+
+/** Complete rule & parameter governance table for the Research Lab ("Who decided this?"). */
+export function buildGovernanceRows(params: {
+  household: Household;
+  market: MarketParams;
+  payScenario: PayScenarioParams;
+  scoreConfig: ScoreConfigParams;
+  maxShortShare: number;
+  nPaths: number;
+  seed: number;
+}): GovernanceRow[] {
+  const { household: h, market: mk, payScenario: pay, scoreConfig: sc, maxShortShare, nPaths, seed } = params;
+  const serviceYears = Math.max(0, h.retire_age - h.service_start_age);
+  const accrual = Math.min(mk.accrual_cap, mk.accrual * serviceYears);
+
+  return [
+    {
+      item: "Annual budget & no-borrowing constraint",
+      category: "rule",
+      value: "0 ≤ C_t ≤ W_t + Y_t, 0 ≤ w_t ≤ 1",
+      source: "published",
+      whoDecided: "Project specification & learning guide",
+      rationale: "Standard self-financing annual lifecycle budget equation with no debt and no short-selling.",
+      limitation: "Annual step size ignores intra-year cash-flow timing and transaction fees.",
+    },
+    {
+      item: "Stock fund (BIST 100) real volatility σ_eq",
+      category: "parameter",
+      value: `${formatPct(mk.equity_vol)} / yr`,
+      source: "published",
+      whoDecided: "Empirical literature",
+      rationale: "Annualized from BIST 100 monthly standard deviation of 6.84% (2018–2025, Taşkıran 2026) × √12.",
+      limitation: "Assumes i.i.d. lognormal returns; ignores fat tails and volatility clustering.",
+      links: [
+        {
+          label: "Taşkıran (2026), Borsa Istanbul Review",
+          href: "https://www.sciencedirect.com/science/article/pii/S2214845026001377",
+        },
+      ],
+    },
+    {
+      item: "Stock fund (BIST 100) mean real return R̄_eq",
+      category: "parameter",
+      value: `${formatPct(mk.equity_mean)} / yr`,
+      source: "review",
+      whoDecided: "Team assumption (advisor review)",
+      rationale: "Long-run real equity premium assumption (+2 pp above safe bonds). Testable live in Sensitivity Lab.",
+      limitation: "Short-horizon real BIST 100 returns vary widely (e.g. −13.5% real in 2025 per TÜİK).",
+    },
+    {
+      item: "Low-risk asset (DİBS government bonds) R_safe",
+      category: "parameter",
+      value: `${formatPct(mk.safe_return)} / yr`,
+      source: "review",
+      whoDecided: "Published benchmark + cautious team choice",
+      rationale: "TÜİK reported +3.62% real DİBS return (12 months to June 2026), but earlier years were negative; 2% is a cautious middle ground.",
+      limitation: "Modelled as constant real return; inflation-surprise risk on nominal bonds is omitted.",
+      links: [
+        {
+          label: "TÜİK Financial Returns, June 2026",
+          href: "https://www.bloomberght.com/haziran-da-en-yuksek-reel-getiri-dibs-te-oldu-3782279",
+        },
+      ],
+    },
+    {
+      item: "Labor income growth g_Y & shock volatility σ_Y",
+      category: "parameter",
+      value: `g_Y = ${formatPct(pay.real_growth)}/yr, σ_Y = ${formatPct(pay.shock_vol)}`,
+      source: "review",
+      whoDecided: "Team placeholder assumption (upgrade in progress)",
+      rationale: "Low shock volatility reflects civil-servant job tenure; 1% real trend is a placeholder until occupation-specific promotion steps (grade/step, Uzman/Başöğretmen) are integrated.",
+      limitation: "Does not yet model discrete promotion jumps or separate permanent vs. transitory shocks as in CGM (2005).",
+    },
+    {
+      item: "Law 5510 pension accrual rate",
+      category: "parameter",
+      value: `${formatPct(accrual)} (${serviceYears} yrs × 2%, cap 90%)`,
+      source: "published",
+      whoDecided: "Turkish Law No. 5510",
+      rationale: "Statutory accrual rate of 2% per year of covered service, capped at 90%.",
+      limitation: "Ignores cohort-specific minimum pension floors and updates in statutory multipliers.",
+      links: [{ label: "Law 5510 summary (memurlar.net)", href: "https://www.memurlar.net/haber/972476" }],
+    },
+    {
+      item: "Pensionable share of net pay φ_pen",
+      category: "parameter",
+      value: formatPct(mk.pensionable_share),
+      source: "review",
+      whoDecided: "Team assumption (advisor review)",
+      rationale: "Civil-servant pensions are computed on base salary components rather than all supplementary pay/allowances.",
+      limitation: "Approximate multiplier; exact 5510 prime-earnings base varies by title and allowances.",
+    },
+    {
+      item: "Example household spending need baseline",
+      category: "parameter",
+      value: `${formatYearlyMoney(h.spending_need)} + ${h.children} × ${formatYearlyMoney(h.need_per_child)}`,
+      source: "published",
+      whoDecided: "TÜİK 2025 data (editable by user)",
+      rationale: "85.7% of pay (complement of TÜİK 2025 household saving rate 14.3%), split via OECD/TÜİK equivalence scale (adult 1.0, partner 0.5, child 0.3).",
+      limitation: `All child costs end simultaneously after ${mk.child_years} years.`,
+    },
+    {
+      item: "Need protection guard (protect_need)",
+      category: "rule",
+      value: "Enabled while working",
+      source: "design",
+      whoDecided: "Our team's policy-family design",
+      rationale: "Prevents a mechanical saving rate from forcing spending below basic need during expensive child-rearing years when income is sufficient.",
+      limitation: "Reduces realized saving in tight early years compared to the headline saving rate.",
+    },
+    {
+      item: "Age-declining stock glide path w_t = (g − age)%",
+      category: "rule",
+      value: "g ∈ {80, 90, 100, 110, 120}",
+      source: "published",
+      whoDecided: "Lifecycle finance theory + Bogle/Vanguard rule",
+      rationale: "Captures Cocco, Gomes & Maenhout (2005) de-risking as human capital converts into financial wealth; 100 − age is the classic Bogle benchmark.",
+      limitation: "Linear in age rather than wealth-to-income ratio.",
+    },
+    {
+      item: "Post-retirement withdrawal rate α",
+      category: "rule",
+      value: "4.0% of wealth / yr",
+      source: "review",
+      whoDecided: "Bengen (1994) benchmark (fixed in search)",
+      rationale: "Simple, interpretable drawdown rule kept fixed so the policy search focuses on saving rate and equity glide path.",
+      limitation: "Does not adapt dynamically to remaining life expectancy (e.g., 1/remaining-years drawdown).",
+    },
+    {
+      item: "CRRA objective (γ, β, c_floor, bequest λ)",
+      category: "parameter",
+      value: `γ=${sc.gamma}, β=${sc.beta}, floor=${formatYearlyMoney(sc.c_floor)}, λ=${sc.bequest_weight}`,
+      source: "review",
+      whoDecided: "Merton (1969) / CGM (2005) form + draft values",
+      rationale: "Concave risk-averse utility over lifetime consumption; c_floor prevents −∞ at C_t = 0. Editable in Sensitivity Lab.",
+      limitation: "Preference parameters are household-specific; λ = 0 ignores bequest motives by default.",
+    },
+    {
+      item: "Policy search shortfall safety cap",
+      category: "rule",
+      value: `≤ ${formatPct(maxShortShare)} of futures`,
+      source: "review",
+      whoDecided: "Our team's risk constraint",
+      rationale: "Filters out rules that chase expected utility at the expense of frequent drops below basic need.",
+      limitation: "If no candidate meets the cap, the engine falls back to the candidate with the lowest shortfall rate.",
+    },
+    {
+      item: "Simulation engine (CRN & fresh paths)",
+      category: "rule",
+      value: `${nPaths.toLocaleString("en-US")} paths · seed ${seed}`,
+      source: "setting",
+      whoDecided: "Standard Monte Carlo variance-reduction practice",
+      rationale: "Common Random Numbers compare all rules on identical market/income shocks; fresh_seed (+1,000,003) avoids in-sample overfitting.",
+      limitation: `Fixed end age ${mk.end_age}; longevity uncertainty is not simulated.`,
+    },
+  ];
+}

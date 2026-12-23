@@ -44,3 +44,31 @@ def test_example_households_are_listed_and_run():
     for ex in examples.values():
         res = client.post("/simulate", json={"household": ex["household"], "n_paths": 50})
         assert res.status_code == 200
+
+
+def test_simulate_returns_income_percentiles_and_applies_overrides():
+    base = client.post("/simulate", json={"n_paths": 100}).json()
+    age_base = base["rules"]["age"]
+    n_years = len(age_base["need"])
+    assert len(age_base["income_p50"]) == n_years
+    assert age_base["income_p5"][0] <= age_base["income_p50"][0] <= age_base["income_p95"][0]
+
+    custom = client.post(
+        "/simulate",
+        json={
+            "n_paths": 100,
+            "overrides": {
+                "score": {"gamma": 5.0, "beta": 0.99, "bequest_weight": 1.0},
+                "market": {"equity_mean": 0.06, "safe_return": 0.03},
+                "pay": {"real_growth": 0.02, "shock_vol": 0.10},
+            },
+        },
+    )
+    assert custom.status_code == 200
+    data = custom.json()
+    assert data["score_config"]["gamma"] == 5.0
+    assert data["score_config"]["beta"] == 0.99
+    assert data["score_config"]["bequest_weight"] == 1.0
+    assert data["market"]["equity_mean"] == 0.06
+    assert data["pay_scenario"]["shock_vol"] == 0.10
+    assert data["rules"]["age"]["summary"]["draft_ce"] != age_base["summary"]["draft_ce"]
