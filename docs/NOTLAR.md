@@ -193,7 +193,7 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Ne değişti:** Öğretmen maaşı derece, kademe ve uzman/başöğretmen unvanıyla artıyor; diğer kamu çalışanları için yaşa göre gelir yolu eklendi. Yeni `/#/research` sayfası ve öneri kartında "How?" düğmeleri. Yeni uçlar: `POST /explain`, `POST /sensitivity`, `GET /evidence`. Örnek öğretmen 1/4 yerine 5/2 uzman (1.041k TL), ihtiyaç 637k + 127k. Sayfalar arasında geçince girilen aile korunuyor.
 - **Neden:** Hocanın 16 Aralık geri bildirimi (şeffaflık, formüller, kaynaklar, meslekte ilerledikçe artan maaş).
 - **Dosyalar:** `lifecycle_sim/career.py`, `lifecycle_sim/explain.py`, `lifecycle_sim/evidence.py`, `lifecycle_sim/simulator.py`, `lifecycle_sim/params.py`, `api/main.py`, `frontend/src/research/`, `frontend/src/shared.ts`, `frontend/src/App.tsx`, `frontend/src/planner/PlannerPage.tsx`, `tests/test_career_and_explain.py`
-- **PR:** #17
+- **PR:** #18
 - **Açık kalan / dikkat:** Unvanların zamanında alındığı varsayılıyor. Yayımlanan net maaşlar bizimkinden en fazla %4 yüksek. 2 Aralık slaytlarındaki rakamlar eski örneğe ait. Yedek `web/index.html` güncellenmedi.
 
 ### 01.12.2026 — Ömer — Sunum kanıt ekran görüntüleri ve Slayt 8–10 güncellendi
