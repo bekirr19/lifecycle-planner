@@ -178,7 +178,7 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Neden:** γ yaklaşık 5,5'in üstünde `C^(1−γ)` o kadar küçülüyordu ki "− 1" onu yuvarlayıp yok ediyordu. 35 kural aynı puanı alıyor, arama da listedeki ilk kuralı (%0 tasarruf, %45 hisse) seçiyordu.
 - **Sonuç:** γ=8'de öğretmen ailesi %0 → %15, iki memur %0 → %10 tasarruf. Varsayılan ayarda (γ=2) öneriler ve CE aynı. γ=5'te öğretmen ailesinin hissesi %55 → %65 oldu; orada da küçük bir yuvarlama etkisi varmış.
 - **Dosyalar:** `lifecycle_sim/score.py`, `tests/test_score_and_grid.py`, `frontend/src/components/MathFormula.tsx`, `frontend/src/explainTopics.ts`, `frontend/src/format.ts`
-- **PR:** PRNUM
+- **PR:** #20
 - **Açık kalan / dikkat:** Ekrandaki ham "score U" sayısı değişti (birim farkı). Eski notlardaki ~27,25 artık geçerli değil.
 
 ### 24.12.2026 — Bekir — Forma ev ve araba soruları
@@ -187,7 +187,7 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Neden:** TÜİK'in konut kalemi ev sahipleri için hesaplanan kirayı da içeriyor, ulaştırma kalemi araba alımını. Kiracı ile ev sahibi aynı görünüyordu.
 - **Sonuç (öğretmen, arabasız):** kirada %10 biriktir, %45 hisse, açık ihtimali %1,3; ev sahibiyse %5 biriktir, %85 hisse, %0. Örnek aileler: öğretmen kirada ve arabasız, iki memur kirada ve arabalı (bizim seçimimiz).
 - **Dosyalar:** `lifecycle_sim/params.py`, `lifecycle_sim/simulator.py` (`need_parts`), `lifecycle_sim/evidence.py`, `api/main.py`, `frontend/src/` (form, `needToday`, açıklama metinleri), `tests/test_need.py`
-- **PR:** PRNUM
+- **PR:** #20
 - **Açık kalan / dikkat:** Araba masrafında bakım, lastik (26k) ve 7 L/100 km varsayım; kasko ve araba alımı yok. Kira emeklilikte de sürüyor. Kredi taksiti beklenen enflasyonla eriyor. Klasik sayfada (`#/classic`) bu sorular yok, örnek ailenin cevapları kullanılıyor. Sonraki adım: gelecekte ev/araba alma planı.
 
 ### 24.12.2026 — Bekir — Harcama ihtiyacı aile büyüklüğüne göre, memur ve hemşireye derece/kademe
@@ -195,7 +195,7 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Neden:** Eski yöntemde maaşı yüksek ailenin ihtiyacı da yüksek çıkıyordu. 73.070 ve 84.880 TL'lik yayımlanmış maaşlar çalışmayan eş ve iki çocuk yardımını (4.763 TL) içeriyordu, bu aileye uymuyordu.
 - **Sonuç:** İki memur: hisse %70 → %90, bu yıl 89k TL biriktir, 65'te medyan 5,3M TL, açık %0. Öğretmen ailesinin önerisi aynı (52k TL, %85 hisse), yalnız ihtiyaç 891k → 806k.
 - **Dosyalar:** `lifecycle_sim/career.py`, `lifecycle_sim/params.py`, `lifecycle_sim/simulator.py`, `lifecycle_sim/explain.py`, `lifecycle_sim/evidence.py`, `api/main.py`, `frontend/src/` (seçenek ve açıklama metinleri), `tests/`, `README.md`
-- **PR:** PRNUM
+- **PR:** #20
 - **Açık kalan / dikkat:** Ek ödeme oranları resmi metinden değil, yayımlanmış gayriresmi maaş tablolarından çözüldü (testler tablolarla karşılaştırıyor). İki eş aynı yılda başlamış sayılıyor. Hemşirede nöbet ve performans ödemesi yok. Slaytlar güncellenmedi.
 
 ### 23.12.2026 — Ömer — İki modlu arayüz (Son Kullanıcı Planlayıcı + Araştırma & Model Laboratuvarı) ve tıklanabilir formül şeffaflığı
