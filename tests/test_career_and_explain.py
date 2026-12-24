@@ -7,12 +7,15 @@ from fastapi.testclient import TestClient
 
 from api.main import app
 from lifecycle_sim import (
-    BASELINES, DUAL_EARNER_FAMILY, PAY_CAREER, PAY_FLAT, PAY_PUBLIC, TEACHER_FAMILY, Household, Market,
+    BASELINES, DUAL_EARNER_FAMILY, PAY_CAREER, PAY_CIVIL, PAY_FLAT, PAY_PUBLIC, TEACHER_FAMILY, Household, Market,
     draw_futures, expected_pay, fixed_futures, past_pay, simulate,
 )
-from lifecycle_sim.career import grade_and_step, public_index, teacher_index, teacher_pay
+from lifecycle_sim.career import (
+    grade_and_step, job_index, job_pay, pay_at, public_index, teacher_index, teacher_pay,
+)
 from lifecycle_sim.evidence import OECD_TEACHER_PAY, PARAMETERS, SOURCES
 from lifecycle_sim.explain import merton_share
+from lifecycle_sim.params import basic_need
 
 M = Market()
 client = TestClient(app)
@@ -64,6 +67,57 @@ def test_example_teacher_pay_matches_the_career_table():
     assert (teacher_pay(12).net + family_allowance) * 12 / 1000 == pytest.approx(TEACHER_FAMILY.income, abs=1)
 
 
+# Published pay at step 1 of grades 9, 8, ..., 1 after 0, 3, ..., 24 years, July 2026, single person.
+# Net pay there is after the 3% automatic private pension, which we leave out of our net pay.
+CLERK_GROSS = (73278.59, 73436.14, 73601.57, 74531.12, 74743.81, 78666.83, 79399.44, 81991.18, 83290.97)
+CLERK_NET = (66997.63, 67126.92, 67262.93, 68155.06, 68329.35, 71810.93, 72413.41, 74799.18, 75868.13)
+NURSE_NET = (74423.51, 76366.98, 77375.98, 77784.02, 78088.61, 80512.66, 80856.55, 83631.21, 84675.17)
+
+
+def net_after_private_pension(p):
+    return p.net - 0.03 * (p.indicator_pay + p.base_pay + p.seniority_pay + p.service_pay)
+
+
+@pytest.mark.parametrize("i", range(9))
+def test_clerk_and_nurse_pay_match_the_published_tables(i):
+    clerk, nurse = (pay_at(job, 3 * i, 9 - i, 1) for job in ("clerk", "nurse"))
+    assert clerk.gross == pytest.approx(CLERK_GROSS[i], abs=0.05)
+    assert net_after_private_pension(clerk) == pytest.approx(CLERK_NET[i], abs=2)
+    assert net_after_private_pension(nurse) == pytest.approx(NURSE_NET[i], abs=2)
+
+
+def test_nurse_start_matches_the_published_payslip():
+    assert job_pay("nurse", 0).gross == pytest.approx(81735.93, abs=0.05)
+
+
+def test_only_teachers_get_titles():
+    assert job_pay("clerk", 25).title_pay == job_pay("nurse", 25).title_pay == 0
+    assert job_pay("clerk", 7).title == "Clerk"
+
+
+def test_example_clerk_and_nurse_are_at_the_grade_of_their_service_years():
+    d = DUAL_EARNER_FAMILY
+    years = d.age - d.service_start_age
+    assert grade_and_step(years) == (7, 2)
+    child_allowance = 788
+    assert (job_pay("clerk", years).net + child_allowance) * 12 / 1000 == pytest.approx(d.income, abs=1)
+    assert job_pay("nurse", years).net * 12 / 1000 == pytest.approx(d.partner_income, abs=1)
+
+
+def test_partners_follow_their_own_job():
+    d = DUAL_EARNER_FAMILY
+    want = sum(pay * job_index(job, 17) / job_index(job, 7)
+               for pay, job in ((d.income, "clerk"), (d.partner_income, "nurse")))
+    assert expected_pay(d, PAY_CIVIL, 10) == pytest.approx(want)
+
+
+def test_need_depends_on_family_size_and_not_on_pay():
+    # 33.521 x 12 x 1.4233 x 0.415 = 237.60 per equivalent adult.
+    assert basic_need(1.0) == pytest.approx(237.60, abs=0.01)
+    t, d = TEACHER_FAMILY, DUAL_EARNER_FAMILY
+    assert (t.spending_need, t.need_per_child) == (d.spending_need, d.need_per_child) == (356.0, 71.0)
+
+
 def test_expected_pay_starts_at_the_users_pay_and_follows_the_index():
     h = TEACHER_FAMILY
     assert expected_pay(h, PAY_CAREER, 0) == pytest.approx(h.income)
@@ -102,7 +156,7 @@ def test_every_parameter_has_an_owner_and_known_sources():
             assert p["sources"], p["name"]
 
 
-@pytest.mark.parametrize("scenario", ["career", "public", "grow", "flat"])
+@pytest.mark.parametrize("scenario", ["career", "civil", "public", "grow", "flat"])
 def test_explain_reproduces_the_budget_equation(scenario):
     d = client.post("/explain", json={"pay_scenario": scenario, "n_paths": 50, "path": 3}).json()
     rows = d["future"]["rows"]
@@ -111,7 +165,7 @@ def test_explain_reproduces_the_budget_equation(scenario):
     for x in rows:
         assert x["end"] == pytest.approx((x["start"] + x["income"] - x["spend"]) * (1 + x["portfolio_return"]))
     assert sum(c["chosen"] for c in d["candidates"]) == 1
-    assert ("grade" in d["career"][0]) == (scenario == "career")
+    assert ("grade" in d["career"][0]) == (scenario in ("career", "civil"))
 
 
 def test_explain_agrees_with_the_recommendation():

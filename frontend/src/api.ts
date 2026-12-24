@@ -38,9 +38,14 @@ export function validateHousehold(h: Household): string | null {
     h.partner_income < 0 ||
     h.wealth < 0 ||
     h.spending_need < 0 ||
-    h.need_per_child < 0
+    h.need_per_child < 0 ||
+    h.rent < 0 ||
+    h.mortgage_payment < 0
   ) {
-    return "Income, savings, and spending need cannot be negative.";
+    return "Income, savings, rent, loan and spending need cannot be negative.";
+  }
+  if (!Number.isInteger(h.mortgage_years) || h.mortgage_years < 0 || h.mortgage_years > 40) {
+    return "Loan years left must be a whole number between 0 and 40.";
   }
   if (!Number.isInteger(h.children) || h.children < 0 || h.children > 8) {
     return "Number of children must be a whole number between 0 and 8.";

@@ -12,9 +12,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .career import public_index, teacher_index
+from .career import job_index, public_index
 from .futures import Futures
-from .params import Household, Market, PayScenario
+from .params import (
+    CAR_COST, CHILD_WEIGHT, COUPLE_WEIGHT, TRANSIT_SHARE, Household, Market, PayScenario, basic_need, loan_weight,
+)
 from .rules import Rule
 
 
@@ -30,9 +32,22 @@ class Result:
 
 
 def need_at(h: Household, m: Market, t: int) -> float:
-    """Spending need in simulated year t (children's cost lasts m.child_years from today)."""
-    extra = h.children * h.need_per_child if t < m.child_years else 0.0
-    return h.spending_need + extra
+    """Spending need in simulated year t."""
+    return sum(need_parts(h, m, t).values())
+
+
+def need_parts(h: Household, m: Market, t: int) -> dict[str, float]:
+    """The need in simulated year t, by part (children's cost lasts m.child_years from today)."""
+    children = h.children if t < m.child_years else 0
+    home = 0.0
+    if h.housing == "rent":
+        home = h.rent
+    elif h.housing == "mortgage" and t < h.mortgage_years:
+        home = h.mortgage_payment * loan_weight(t)
+    travel = 0.0
+    if h.car is not None:
+        travel = CAR_COST if h.car else basic_need(COUPLE_WEIGHT + CHILD_WEIGHT * children, TRANSIT_SHARE)
+    return {"basics": h.spending_need, "children": children * h.need_per_child, "home": home, "travel": travel}
 
 
 def pension_rate(h: Household, m: Market) -> float:
@@ -42,13 +57,15 @@ def pension_rate(h: Household, m: Market) -> float:
 
 
 def _career_level(h: Household, pay: PayScenario, age: int, partner: bool = False) -> float:
-    """Position on the career path at this age. The teacher path is for the person who fills in
-    the form; a partner's job is not known, so the partner follows the public-sector average."""
+    """Position on the career path at this age. A job path (teacher, clerk, nurse) is for the
+    person who fills in the form. The partner follows partner_path; if that job is not known, the
+    public-sector average. Both are counted from the same service start (a simplification)."""
     if pay.path is None:
         return 1.0
-    if pay.path == "teacher" and not partner:
-        return teacher_index(age - h.service_start_age, pay.titles)
-    return public_index(age)
+    path = (pay.partner_path or "public") if partner else pay.path
+    if path == "public":
+        return public_index(age)
+    return job_index(path, age - h.service_start_age, pay.titles)
 
 
 def expected_pay(h: Household, pay: PayScenario, t: int) -> float:

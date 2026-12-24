@@ -241,9 +241,11 @@ export function StandardFormula({ id }: { id: FormulaId }) {
           label="Equation 6 · Discounted CRRA Lifetime Utility & Certainty-Equivalent Spending"
           caption={
             <>
-              c<sub>eff</sub> = max(C<sub>t</sub>, c<sub>floor</sub>) prevents &minus;&infin;
-              utility at zero spending. For &gamma; = 1, u(c) = ln(c<sub>eff</sub>). CE is the
-              constant annual spending yielding the same lifetime score.
+              c<sub>eff</sub> = max(C<sub>t</sub>, c<sub>floor</sub>) / 1M TL. The floor prevents
+              &minus;&infin; utility at zero spending; the 1M TL unit keeps the numbers accurate at
+              high &gamma; and does not change which rule wins. For &gamma; = 1, u(c) =
+              ln(c<sub>eff</sub>). CE is the constant annual spending yielding the same lifetime
+              score.
             </>
           }
         >

@@ -1,11 +1,12 @@
-"""How a teacher's pay rises over a career in Türkiye (grades, steps and career titles).
+"""How a civil servant's pay rises over a career in Türkiye (grades, steps, teacher titles).
 
 The gross-to-net calculation follows the pay items of Law 657 with the July-December 2026
 coefficients. It is worked out per month in TL, in one fixed price level, so every rise
 in this file is a real rise that comes from the career and not from inflation.
 
-Two income paths are built here:
-    teacher_index   from the legal pay table (grade, step, seniority, career title)
+Income paths built here:
+    job_index       from the legal pay table (grade, step, seniority) for a teacher, a clerk
+                    or a nurse; only teachers also have career titles
     public_index    from a published income-by-age study of public-sector graduates
 
 Both return an index. The simulator multiplies the pay the user typed in by
@@ -21,7 +22,7 @@ PAY_COEF = 1.575512
 BASE_PAY_COEF = 25.794915
 SIDE_PAY_COEF = 0.499649
 
-# Law 657, article 43: indicator by grade, for the steps a teacher passes through.
+# Law 657, article 43: indicator by grade, for the steps a four-year graduate passes through.
 STEP_INDICATOR = {
     9: (620, 630, 645), 8: (660, 675, 690), 7: (705, 720, 740),
     6: (760, 785, 810), 5: (835, 865, 895), 4: (915, 950, 985),
@@ -52,9 +53,40 @@ BONUS_STEP_YEARS = 8           # one extra step per 8 years without a disciplina
 _STEPS = [(g, s + 1) for g in range(9, 0, -1) for s in range(len(STEP_INDICATOR[g]))]
 
 
+def _by_grade(*values: float) -> dict[int, float]:
+    """Values for grades 9, 8, ..., 1."""
+    return dict(zip(range(9, 0, -1), values))
+
+
 @dataclass(frozen=True)
-class TeacherPay:
-    """One month of teacher pay after `years` of service, in TL."""
+class Job:
+    """What differs between civil-service jobs. Grades, steps, base and seniority pay are shared."""
+    name: str
+    extra_indicator: dict[int, float]   # ek gosterge
+    service_pay: dict[int, float]       # ozel hizmet tazminati, share of 9,500 x coefficient
+    extra_pay: dict[int, float]         # ek odeme, share of 9,500 x coefficient
+    side_indicator: float               # yan odeme
+    has_titles: bool = False
+
+
+# Clerk and nurse: four-year graduates. Additional indicators are from Law 657, table I. The pay
+# rates by grade were worked out from published pay tables (sources: clerk_pay, nurse_pay), which
+# they reproduce to within 2 TL a month. Promotions that need an exam (e.g. chief) are left out,
+# and so are the nurse's night shifts and the performance part of hospital revolving-fund pay.
+JOBS = {
+    "teacher": Job("Teacher", EXTRA_INDICATOR, SERVICE_PAY, _by_grade(*[EXTRA_PAY] * 9),
+                   SIDE_INDICATOR, has_titles=True),
+    "clerk": Job("Clerk", _by_grade(0, 0, 0, 0, 0, 1400, 1700, 2200, 2800), _by_grade(*[0.56] * 9),
+                 _by_grade(0.85, 0.85, 0.85, 0.90, 0.90, 1.00, 1.00, 1.10, 1.10), 500),
+    "nurse": Job("Nurse", EXTRA_INDICATOR,
+                 _by_grade(0.94, 0.94, 0.94, 0.94, 0.94, 0.97, 0.97, 0.97, 0.97),
+                 _by_grade(1.00, 1.00, 1.05, 1.05, 1.05, 1.15, 1.15, 1.25, 1.25), 1550),
+}
+
+
+@dataclass(frozen=True)
+class MonthlyPay:
+    """One month of pay after `years` of service, in TL."""
     years: int
     grade: int
     step: int
@@ -90,16 +122,21 @@ def title_share(level: int, grade: int) -> float:
     return (0.60 if top else 0.50) if level == 1 else (1.20 if top else 1.00)
 
 
-def teacher_pay(years: int, titles: bool = True) -> TeacherPay:
-    grade, step = grade_and_step(years)
-    level = title_level(years, titles)
+def job_pay(job: str, years: int, titles: bool = True) -> MonthlyPay:
+    return pay_at(job, years, *grade_and_step(years), titles)
+
+
+def pay_at(job: str, years: int, grade: int, step: int, titles: bool = True) -> MonthlyPay:
+    """Pay at a given grade and step (published tables leave out the bonus steps)."""
+    j = JOBS[job]
+    level = title_level(years, titles and j.has_titles)
     ceiling = CEILING_INDICATOR * PAY_COEF
-    indicator = (STEP_INDICATOR[grade][step - 1] + EXTRA_INDICATOR[grade]) * PAY_COEF
+    indicator = (STEP_INDICATOR[grade][step - 1] + j.extra_indicator[grade]) * PAY_COEF
     base = 1000 * BASE_PAY_COEF
     seniority = SENIORITY_PER_YEAR * min(max(0, years), SENIORITY_MAX_YEARS) * PAY_COEF
-    service = SERVICE_PAY[grade] * ceiling
-    side = SIDE_INDICATOR * SIDE_PAY_COEF
-    extra = EXTRA_PAY * ceiling + side + FLAT_INDICATOR * PAY_COEF
+    service = j.service_pay[grade] * ceiling
+    side = j.side_indicator * SIDE_PAY_COEF
+    extra = j.extra_pay[grade] * ceiling + side + FLAT_INDICATOR * PAY_COEF
     title = title_share(level, grade) * ceiling
     gross = indicator + base + seniority + service + extra + title
 
@@ -109,13 +146,21 @@ def teacher_pay(years: int, titles: bool = True) -> TeacherPay:
     income_tax = max(0.0, INCOME_TAX * taxable - min_wage_tax)
     stamp = STAMP_TAX * max(0.0, gross - MIN_WAGE_GROSS)
     deductions = social + income_tax + stamp
-    return TeacherPay(years, grade, step, TITLES[level], indicator, base, seniority, service,
+    return MonthlyPay(years, grade, step, TITLES[level] if j.has_titles else j.name, indicator, base, seniority, service,
                       extra, title, gross, deductions, gross - deductions)
 
 
+def teacher_pay(years: int, titles: bool = True) -> MonthlyPay:
+    return job_pay("teacher", years, titles)
+
+
+def job_index(job: str, years: int, titles: bool = True) -> float:
+    """Net pay after `years` of service relative to a new starter's in the same job."""
+    return job_pay(job, years, titles).net / job_pay(job, 0, titles).net
+
+
 def teacher_index(years: int, titles: bool = True) -> float:
-    """Net pay after `years` of service relative to a new teacher's."""
-    return teacher_pay(years, titles).net / teacher_pay(0, titles).net
+    return job_index("teacher", years, titles)
 
 
 # Aktug (2017), table 3: public-sector university graduates, log income relative to age 20-24.

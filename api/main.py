@@ -18,13 +18,14 @@ from pydantic import BaseModel, Field, model_validator
 
 from lifecycle_sim import (
     BASELINES, EXAMPLE_HOUSEHOLDS, EXAMPLE_PAY_SCENARIO, PAY_SCENARIOS,
-    Household, Market, PayScenario, Rule, draw_futures, fixed_futures, simulate, summarize,
+    Household, Market, PayScenario, Rule, draw_futures, fixed_futures, need_parts, simulate, summarize,
 )
-from lifecycle_sim.career import public_index, teacher_pay
+from lifecycle_sim.career import JOBS, job_pay, public_index
 from lifecycle_sim.evidence import OECD_TEACHER_PAY, PARAMETERS, SOURCES
 from lifecycle_sim.explain import (
     career_table, one_future, pension_steps, sensitivity, teacher_scale, theory_shares,
 )
+from lifecycle_sim.params import AVERAGE_RENT, CHILD_NEED, COUPLE_NEED
 from lifecycle_sim.recommend import (
     MAX_SHORT_SHARE, SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, fresh_seed, recommend,
 )
@@ -36,7 +37,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT_DIR / "web"
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
 
-PayScenarioKey = Literal["career", "public", "grow", "flat"]
+PayScenarioKey = Literal["career", "civil", "public", "grow", "flat"]
 
 app = FastAPI(
     title="Lifecycle simulator",
@@ -54,9 +55,14 @@ class HouseholdIn(BaseModel):
     income: float = Field(1041, ge=0, description="Own net pay, thousand TL per year")
     partner_income: float = Field(0, ge=0, description="Partner net pay, thousand TL per year")
     wealth: float = Field(300, ge=0, description="Savings today, thousand TL")
-    spending_need: float = Field(637, ge=0, description="Yearly spending need, thousand TL")
-    need_per_child: float = Field(127, ge=0, description="Extra yearly need per child, thousand TL")
+    spending_need: float = Field(COUPLE_NEED, ge=0, description="Yearly basics without rent, loan or travel, thousand TL")
+    need_per_child: float = Field(CHILD_NEED, ge=0, description="Extra yearly need per child, thousand TL")
     children: int = Field(2, ge=0, le=8)
+    housing: Literal["rent", "own", "mortgage"] = Field("rent", description="own: no rent and no loan left")
+    rent: float = Field(AVERAGE_RENT, ge=0, description="Yearly rent, thousand TL; used when renting")
+    mortgage_payment: float = Field(0, ge=0, description="Yearly home-loan payments, thousand TL")
+    mortgage_years: int = Field(0, ge=0, le=40, description="Years of home-loan payments left")
+    car: Optional[bool] = Field(False, description="True: runs a car; false: public transport; null: travel not counted")
 
     @model_validator(mode="after")
     def check_ages(self):
@@ -222,8 +228,8 @@ def _deterministic_trace(h: Household, rule: Rule, m: Market, pay: PayScenario) 
             "wealth_end": float(r.wealth[0, t + 1]),
             "shortfall": bool(r.shortfall[0, t]),
         }
-        if working and pay.path == "teacher":
-            tp = teacher_pay(age - h.service_start_age, pay.titles)
+        if working and pay.path in JOBS:
+            tp = job_pay(pay.path, age - h.service_start_age, pay.titles)
             row["grade"] = tp.grade
             row["step"] = tp.step
             row["title"] = tp.title
@@ -282,7 +288,7 @@ def _recommend_cached(
         comparison[key] = {"name": base.name, "summary": _bands(h, base, market, pay, fresh, score_cfg)["summary"]}
 
     ret_idx = min(len(best["ages"]) - 1, max(0, h.retire_age - h.age))
-    plan = asdict(rec.this_year)
+    plan = asdict(rec.this_year) | {"need_parts": need_parts(h, market, 0)}
     sorted_by_score = sorted(rec.search.candidates, key=lambda c: c.score, reverse=True)
     top = sorted_by_score[:5]
     all_candidates = [

@@ -55,10 +55,10 @@ def test_when_no_rule_qualifies_the_least_short_one_is_chosen():
 
 
 def test_this_year_plan_by_hand():
-    # Teacher family: pay 1,041k, need 637 + 2 x 127 = 891k. Save 5%: 52.05k, spend 988.95k.
+    # Teacher family: pay 1,041k, need 356 + 2 x 71 + rent 349 = 847k plus public transport. Save 5%: 52.05k, spend 988.95k.
     # Savings after: 300 + 52.05 = 352.05k; stocks (120 - 35)% = 85% -> 299.24k, bonds 52.81k.
     p = this_year_plan(TEACHER_FAMILY, Rule("r", 0.05, None, 0.04, glide_start=120), M)
-    assert p.working and p.need == pytest.approx(891.0)
+    assert p.working and p.need == pytest.approx(847.0 + 55.306, abs=0.01)
     assert p.save == pytest.approx(52.05) and p.spend == pytest.approx(988.95)
     assert not p.need_guard_binding
     assert p.equity == pytest.approx(0.85 * 352.05) and p.bonds == pytest.approx(0.15 * 352.05)

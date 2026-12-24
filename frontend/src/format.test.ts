@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateHousehold } from "./api";
 import { buildExplainContent, buildGovernanceRows, ExplainTopicId } from "./explainTopics";
-import {
+import { householdsMatch, needToday,
   buildAssumptionRows,
   formatMoney,
   formatGlide,
@@ -73,6 +73,11 @@ describe("dynamic assumption attribution", () => {
       spending_need: 1300,
       need_per_child: 150,
       children: 1,
+      housing: "rent",
+      rent: 349,
+      mortgage_payment: 0,
+      mortgage_years: 0,
+      car: true,
     },
   };
 
@@ -137,8 +142,23 @@ describe("recommendation card formatting", () => {
 describe("transparency drawer and governance provenance", () => {
   it("keeps DEFAULT_HOUSEHOLD synced with Law 657 grade 5/2 teacher family", () => {
     expect(DEFAULT_HOUSEHOLD.income).toBe(1041);
-    expect(DEFAULT_HOUSEHOLD.spending_need).toBe(637);
-    expect(DEFAULT_HOUSEHOLD.need_per_child).toBe(127);
+    expect(DEFAULT_HOUSEHOLD.spending_need).toBe(356);
+    expect(DEFAULT_HOUSEHOLD.need_per_child).toBe(71);
+  });
+
+  it("counts rent, loan and owner homes in the need", () => {
+    const h = { ...DEFAULT_HOUSEHOLD, mortgage_payment: 240 };
+    expect(needToday(h)).toEqual({ total: 356 + 142 + 349, text: "356k TL basics + 2 × 71k TL children + 349k TL rent" });
+    expect(needToday({ ...h, housing: "own" }).total).toBe(498);
+    expect(needToday({ ...h, housing: "mortgage", mortgage_years: 5 }).total).toBe(738);
+    expect(needToday({ ...h, housing: "mortgage", mortgage_years: 0 }).total).toBe(498);
+    expect(needToday(h, { basics: 356, children: 142, home: 349, travel: 55 }).total).toBe(902);
+  });
+
+  it("treats a different home or car as a changed household", () => {
+    expect(householdsMatch(DEFAULT_HOUSEHOLD, { ...DEFAULT_HOUSEHOLD })).toBe(true);
+    expect(householdsMatch(DEFAULT_HOUSEHOLD, { ...DEFAULT_HOUSEHOLD, car: true })).toBe(false);
+    expect(householdsMatch(DEFAULT_HOUSEHOLD, { ...DEFAULT_HOUSEHOLD, housing: "own" })).toBe(false);
   });
 
   it("builds complete formula and live provenance content for every inspectable topic", () => {

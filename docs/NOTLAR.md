@@ -2,7 +2,7 @@
 
 Bu dosya Bekir ile Ömer'in ortak defteri. Neler konuşuldu, hangi kararlar alındı, kim neyi değiştirdi, hepsi burada. Kodda bir değişiklik yapan herkes, PR'ını açmadan önce en alttaki **Çalışma günlüğü** bölümüne bir kayıt ekler (şablon aşağıda).
 
-Son güncelleme: 23 Aralık 2026 (Ömer, iki modlu Planlayıcı + Araştırma & Model Laboratuvarı arayüzü)
+Son güncelleme: 24 Aralık 2026 (Bekir, harcama ihtiyacı ve memur/hemşire maaş yolu)
 
 ---
 
@@ -46,11 +46,11 @@ Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak),
 | 6 | "Bu yıl ne yapmalısın" çıktısı | Bu yılki tasarruf (TL), riskli/risksiz dağılım (TL), emeklilikte beklenen birikim bandı | Guide: kural bugünkü yaş/gelir/servetle karar verir | Yayımlanmış (guide) | ✅ Uygulandı (Adım 13) |
 | 7 | Emeklilik geliri | min(%90, %2 × hizmet yılı) × %70 × kariyer ortalama maaşı | 5510 sayılı Kanun. **%70 bizim varsayımımız** (maaşın emekliliğe sayılan kısmı) | Yayımlanmış + Varsayım | Kodda (ilk sürümden beri) |
 | 8 | Emeklilik yaşı | Kullanıcı girer, örnekte 65 | SGK kuralları kontrol edilecek | Kullanıcı | Kodda (ilk sürümden beri) |
-| 9 | Maaş | Kullanıcı girer; örnek öğretmen 1/4, 1.057k TL/yıl | Gayriresmi hesaplayıcılar | Kullanıcı | Kodda (ilk sürümden beri) |
+| 9 | Maaş | Kullanıcı girer; örnek öğretmen 5/2 uzman, 1.041k TL/yıl; memur 7/2 830k, hemşire 7/2 945k | 657 maaş tablosuyla hesap (`career.py`), Temmuz 2026 | Kullanıcı | Kodda (ilk sürümden beri) |
 | 10 | Maaş senaryoları | Reel %1 artış + %2 şok, ya da sabit | Guide: "a few documented scenarios" | Varsayım | Kodda (ilk sürümden beri) |
 | 11 | Skor | CRRA fayda, γ = 2, iskonto 0,97 | Guide: concave utility; Cocco, Gomes, Maenhout (2005) | Yayımlanmış + Varsayım | Kodda (PR #2, taslak) |
 | 12 | Emeklilikte çekim oranı | Birikimin yılda %4'ü | Bengen (1994), kaynak kontrol edilecek | Varsayım | Kodda (ilk sürümden beri) |
-| 13 | Harcama ihtiyacı | Kullanıcı girer. Örnek: maaşın %85,7'si (906k TL), TÜİK eşdeğer fert ölçeğiyle bölünür: yetişkinler 647k, çocuk başı 129k TL | TÜİK 2025 hanehalkı tasarruf oranı %14,3; eşdeğer fert ölçeği (1 / 0,5 / 0,3) | Kullanıcı | ✅ Uygulandı (PR #9) |
+| 13 | Harcama ihtiyacı | Temel harcama (çift 356k, çocuk başı 71k TL) + kira ya da kredi taksiti + araba (128k) ya da toplu taşıma | TÜİK 2025 eşdeğer fert başına harcama (ayda 33.521 TL) × temel kalemler %41,5 × fiyat artışı 1,4233 × eşdeğer fert ölçeği (1 / 0,5 / 0,3). Kira ve araba kullanıcıdan | Kullanıcı + Varsayım (hangi kalemler temel) | ✅ Uygulandı (24 Aralık) |
 | 14 | İhtiyaç koruması | Kural maaşın %X'ini biriktirir, ama o yılki harcamayı ihtiyacın altına düşürmez | Şartname kural ailesini bize bırakıyor | Varsayım (yöntem) | ✅ Uygulandı (PR #9) |
 
 **Kısa açıklamalar (sunumda sorulursa)**
@@ -65,7 +65,7 @@ Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak),
 - [ ] Glide path için (100 − yaş) yeterli mi, Vanguard tipi bir yol da karşılaştırılmalı mı?
 - [ ] Risk tercihi γ = 2 uygun mu?
 - [ ] Emeklilik yaşı ve 5510 hesabındaki %70 payı nasıl doğrulanır?
-- [ ] Harcama ihtiyacı için ülke ortalaması tasarruf oranı (%14,3) kullanılabilir mi?
+- [ ] Harcama ihtiyacında hangi kalemler temel sayılmalı? Şu an restoran, tütün, eğlence ve sigorta dışarıda.
 
 ## 4. Uygulama akışı (hedef)
 
@@ -172,6 +172,31 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 24.12.2026 — Bekir — Yüksek γ'da puanların eşitlenmesi düzeltildi
+- **Ne değişti:** CRRA faydası artık harcamayı 1M TL'ye bölerek hesaplanıyor (`ScoreConfig.c_ref`), CE hesabı da buna göre çevriliyor. 4 yeni test durumu eklendi.
+- **Neden:** γ yaklaşık 5,5'in üstünde `C^(1−γ)` o kadar küçülüyordu ki "− 1" onu yuvarlayıp yok ediyordu. 35 kural aynı puanı alıyor, arama da listedeki ilk kuralı (%0 tasarruf, %45 hisse) seçiyordu.
+- **Sonuç:** γ=8'de öğretmen ailesi %0 → %15, iki memur %0 → %10 tasarruf. Varsayılan ayarda (γ=2) öneriler ve CE aynı. γ=5'te öğretmen ailesinin hissesi %55 → %65 oldu; orada da küçük bir yuvarlama etkisi varmış.
+- **Dosyalar:** `lifecycle_sim/score.py`, `tests/test_score_and_grid.py`, `frontend/src/components/MathFormula.tsx`, `frontend/src/explainTopics.ts`, `frontend/src/format.ts`
+- **PR:** PRNUM
+- **Açık kalan / dikkat:** Ekrandaki ham "score U" sayısı değişti (birim farkı). Eski notlardaki ~27,25 artık geçerli değil.
+
+### 24.12.2026 — Bekir — Forma ev ve araba soruları
+- **Ne değişti (karşılaştırma bölümü):** "Benchmark rule to inspect" formdan çıktı, grafiğin üstüne "Compare with another rule" olarak taşındı. Açılışta "Recommended (our plan)" seçili, her kuralın yanında tasarruf oranı yazıyor. Kural seçmek yalnız grafiği değiştirir, planı değiştirmez.
+- **Ne değişti (form):** Planner formunda "Home & car" bölümü: kirada / ev sahibi / ev kredisi ve araba var / yok. İhtiyaç artık temel harcama + kira ya da taksit + ulaşım. Eski %67,1'lik temel paydan konut çıkarıldı, yalnız faturalar (%3,7) kaldı; temel pay %41,5 oldu (çift 356k, çocuk başı 71k TL).
+- **Neden:** TÜİK'in konut kalemi ev sahipleri için hesaplanan kirayı da içeriyor, ulaştırma kalemi araba alımını. Kiracı ile ev sahibi aynı görünüyordu.
+- **Sonuç (öğretmen, arabasız):** kirada %10 biriktir, %45 hisse, açık ihtimali %1,3; ev sahibiyse %5 biriktir, %85 hisse, %0. Örnek aileler: öğretmen kirada ve arabasız, iki memur kirada ve arabalı (bizim seçimimiz).
+- **Dosyalar:** `lifecycle_sim/params.py`, `lifecycle_sim/simulator.py` (`need_parts`), `lifecycle_sim/evidence.py`, `api/main.py`, `frontend/src/` (form, `needToday`, açıklama metinleri), `tests/test_need.py`
+- **PR:** PRNUM
+- **Açık kalan / dikkat:** Araba masrafında bakım, lastik (26k) ve 7 L/100 km varsayım; kasko ve araba alımı yok. Kira emeklilikte de sürüyor. Kredi taksiti beklenen enflasyonla eriyor. Klasik sayfada (`#/classic`) bu sorular yok, örnek ailenin cevapları kullanılıyor. Sonraki adım: gelecekte ev/araba alma planı.
+
+### 24.12.2026 — Bekir — Harcama ihtiyacı aile büyüklüğüne göre, memur ve hemşireye derece/kademe
+- **Ne değişti:** Harcama ihtiyacı artık maaşın %85,7'si değil; TÜİK 2025 eşdeğer fert başına harcamanın temel kalemlerinden hesaplanıyor (çift 576k, çocuk başı 115k TL). İkinci aile 7 yıl hizmetle 7/2 memur ve 7/2 hemşire oldu (eskiden 9/1 ve 5/1). Yeni `civil` maaş yolu: memur ve hemşire 657 derece/kademeyle ilerliyor, unvan yok. Aktuğ eğrisi karşılaştırma için duruyor.
+- **Neden:** Eski yöntemde maaşı yüksek ailenin ihtiyacı da yüksek çıkıyordu. 73.070 ve 84.880 TL'lik yayımlanmış maaşlar çalışmayan eş ve iki çocuk yardımını (4.763 TL) içeriyordu, bu aileye uymuyordu.
+- **Sonuç:** İki memur: hisse %70 → %90, bu yıl 89k TL biriktir, 65'te medyan 5,3M TL, açık %0. Öğretmen ailesinin önerisi aynı (52k TL, %85 hisse), yalnız ihtiyaç 891k → 806k.
+- **Dosyalar:** `lifecycle_sim/career.py`, `lifecycle_sim/params.py`, `lifecycle_sim/simulator.py`, `lifecycle_sim/explain.py`, `lifecycle_sim/evidence.py`, `api/main.py`, `frontend/src/` (seçenek ve açıklama metinleri), `tests/`, `README.md`
+- **PR:** PRNUM
+- **Açık kalan / dikkat:** Ek ödeme oranları resmi metinden değil, yayımlanmış gayriresmi maaş tablolarından çözüldü (testler tablolarla karşılaştırıyor). İki eş aynı yılda başlamış sayılıyor. Hemşirede nöbet ve performans ödemesi yok. Slaytlar güncellenmedi.
 
 ### 23.12.2026 — Ömer — İki modlu arayüz (Son Kullanıcı Planlayıcı + Araştırma & Model Laboratuvarı) ve tıklanabilir formül şeffaflığı
 - **Ne değişti:**

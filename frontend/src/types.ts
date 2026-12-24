@@ -1,8 +1,9 @@
 export type RuleId = "steady" | "age" | "cautious" | "custom";
-export type PayScenarioId = "career" | "public" | "grow" | "flat";
+export type PayScenarioId = "career" | "civil" | "public" | "grow" | "flat";
 
 export const PAY_SCENARIO_LABELS: Record<PayScenarioId, { short: string; label: string }> = {
   career: { short: "Teacher 657", label: "Teacher career (Law 657 + titles)" },
+  civil: { short: "Clerk + nurse 657", label: "Clerk and nurse careers (Law 657, no titles)" },
   public: { short: "Public (Aktuğ)", label: "Public-sector graduate (Aktuğ 2017)" },
   grow: { short: "Old +1%/yr", label: "Old assumption (+1%/yr steady)" },
   flat: { short: "Flat real", label: "Flat real (keeps up with inflation)" },
@@ -18,6 +19,21 @@ export interface Household {
   spending_need: number;
   need_per_child: number;
   children: number;
+  housing: "rent" | "own" | "mortgage";
+  /** Yearly rent, thousand TL; counted only while housing is "rent". */
+  rent: number;
+  /** Yearly home-loan payments, thousand TL; counted only while housing is "mortgage". */
+  mortgage_payment: number;
+  mortgage_years: number;
+  /** true: runs a car; false: public transport; null: travel not counted. */
+  car: boolean | null;
+}
+
+export interface NeedParts {
+  basics: number;
+  children: number;
+  home: number;
+  travel: number;
 }
 
 export interface CustomRuleParams {
@@ -78,7 +94,8 @@ export interface PayScenarioParams {
   name: string;
   real_growth: number;
   shock_vol: number;
-  path?: "teacher" | "public" | null;
+  path?: "teacher" | "clerk" | "nurse" | "public" | null;
+  partner_path?: "teacher" | "clerk" | "nurse" | "public" | null;
   titles?: boolean;
 }
 
@@ -175,16 +192,21 @@ export const DEFAULT_HOUSEHOLD: Household = {
   income: 1041,
   partner_income: 0,
   wealth: 300,
-  spending_need: 637,
-  need_per_child: 127,
+  spending_need: 356,
+  need_per_child: 71,
   children: 2,
+  housing: "rent",
+  rent: 349,
+  mortgage_payment: 0,
+  mortgage_years: 0,
+  car: false,
 };
 
 export const FALLBACK_EXAMPLE: ExampleHousehold = {
   key: "teacher",
   name: "Teacher family",
   description:
-    "A specialist teacher with 12 years of service (grade 5/2), a partner who does not work, and two children aged 4 and 10.",
+    "A specialist teacher with 12 years of service (grade 5/2), a partner who does not work, and two children aged 4 and 10. They rent and have no car.",
   household: DEFAULT_HOUSEHOLD,
   pay_scenario: "career",
 };
@@ -232,6 +254,7 @@ export interface YearPlan {
   working: boolean;
   income: number;
   need: number;
+  need_parts?: NeedParts;
   save: number;
   spend: number;
   saving_rate_used: number;

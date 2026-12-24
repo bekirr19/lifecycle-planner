@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { PlotlyLayout, PlotlyTrace } from "plotly.js-basic-dist-min";
 import { PlotlyChart } from "../components/PlotlyChart";
 import { ExplainTopicId, ResearchSectionId } from "../explainTopics";
-import {
+import { needToday,
   formatGlide,
   formatMoney,
   formatPct,
@@ -147,13 +147,13 @@ export function EndUserView({
     const n = Number(raw);
     const v = Number.isFinite(n) ? n : 0;
     const cleaned =
-      key === "age" || key === "service_start_age" || key === "retire_age" || key === "children"
+      key === "age" || key === "service_start_age" || key === "retire_age" || key === "children" || key === "mortgage_years"
         ? Math.round(v)
         : v;
     onChangeHousehold({ ...household, [key]: cleaned });
   }
 
-  function setMonthlyPay(key: "income" | "partner_income", raw: string) {
+  function setMonthlyPay(key: "income" | "partner_income" | "rent" | "mortgage_payment", raw: string) {
     const n = Number(raw);
     onChangeHousehold({
       ...household,
@@ -161,9 +161,18 @@ export function EndUserView({
     });
   }
 
+  function showRule(id: RuleId | "recommended") {
+    if (id === "recommended") {
+      setChartSource("recommended");
+    } else {
+      onChangeRule(id);
+      setChartSource("selected");
+    }
+  }
+
   function setCustom<K extends keyof CustomRuleParams>(key: K, pct: number) {
     onChangeCustomRule({ ...customRule, [key]: pct / 100 });
-    onChangeRule("custom");
+    showRule("custom");
   }
 
   const activeBands =
@@ -567,6 +576,27 @@ export function EndUserView({
   }, [comparisonRows]);
 
   const p = rec?.this_year;
+  const shownRule = chartSource === "recommended" ? "recommended" : selectedRule;
+  const ruleChoices: { id: RuleId | "recommended"; name: string; text: string; color: string }[] = [
+    {
+      id: "recommended",
+      name: "Recommended (our plan)",
+      text: rec ? `Save ${pctRound(rec.rule.saving_rate)}, ${formatGlide(rec.rule.glide_start)} stocks` : "Computing…",
+      color: dark ? "#34D399" : "#059669",
+    },
+    ...RULE_ORDER.map((id) => ({
+      id,
+      name: BASE_RULE_META[id].name,
+      text: {
+        steady: "Save 10%, 60% stocks",
+        age: "Save 10%, (100 − age)% stocks",
+        cautious: "Save 10%, 20% stocks",
+        custom: `Save ${pctRound(customRule.saving_rate)}, ${pctRound(customRule.equity_share)} stocks, withdraw ${(customRule.withdrawal_rate * 100).toFixed(1)}%`,
+      }[id],
+      color: BASE_RULE_META[id].color,
+    })),
+  ];
+  const needNow = needToday(household, p?.need_parts);
   const r = rec?.rule;
   const ret = rec?.retirement;
   const recSum = rec?.comparison.recommended.summary;
@@ -653,13 +683,90 @@ export function EndUserView({
               suffix="k TL"
             />
             <NumField
-              label="Basic need"
+              label="Basics (no rent)"
               value={household.spending_need}
               onChange={(v) => setField("spending_need", v)}
               step={25}
               suffix="k/yr"
             />
           </div>
+        </fieldset>
+
+        <fieldset className="lp-section">
+          <div className="lp-legend-row">
+            <legend>Home &amp; car</legend>
+            <InspectChip
+              label="Formula"
+              ariaLabel="Inspect how the spending need is calculated"
+              onClick={() => onInspect("this_year_spend")}
+            />
+          </div>
+          <span className="lp-label" id="lp-home-q">Do you rent or own your home?</span>
+          <div className="lp-seg" role="group" aria-labelledby="lp-home-q">
+            {(
+              [
+                ["rent", "I rent"],
+                ["own", "I own it"],
+                ["mortgage", "Home loan"],
+              ] as [Household["housing"], string][]
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={household.housing === id}
+                onClick={() => onChangeHousehold({ ...household, housing: id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {household.housing === "rent" && (
+            <NumField
+              label="Monthly rent"
+              value={yearlyToMonthly(household.rent)}
+              onChange={(v) => setMonthlyPay("rent", v)}
+              suffix="k/mo"
+            />
+          )}
+          {household.housing === "mortgage" && (
+            <div className="lp-row2">
+              <NumField
+                label="Loan payment"
+                value={yearlyToMonthly(household.mortgage_payment)}
+                onChange={(v) => setMonthlyPay("mortgage_payment", v)}
+                suffix="k/mo"
+              />
+              <NumField
+                label="Years left"
+                value={household.mortgage_years}
+                onChange={(v) => setField("mortgage_years", v)}
+                max={40}
+                suffix="yrs"
+              />
+            </div>
+          )}
+          {household.housing === "mortgage" &&
+            (household.mortgage_payment <= 0 || household.mortgage_years <= 0) && (
+              <p className="lp-need-sum">Fill in both boxes. Until then the loan is not counted.</p>
+            )}
+          <span className="lp-label" id="lp-car-q">Do you have a car?</span>
+          <div className="lp-seg" role="group" aria-labelledby="lp-car-q">
+            {([[true, "Yes"], [false, "No"]] as [boolean, string][]).map(([id, label]) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={household.car === id}
+                onClick={() => onChangeHousehold({ ...household, car: id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="lp-need-sum">
+            Need this year: <b>{formatYearlyMoney(needNow.total)}</b>
+            <br />
+            {needNow.text}
+          </p>
         </fieldset>
 
         <fieldset className="lp-section">
@@ -694,6 +801,7 @@ export function EndUserView({
             {(
               [
                 ["career", "Teacher 657"],
+                ["civil", "Clerk + nurse 657"],
                 ["public", "Public (Aktuğ)"],
                 ["grow", "Old +1%/yr"],
                 ["flat", "Flat real"],
@@ -709,60 +817,6 @@ export function EndUserView({
               </button>
             ))}
           </div>
-        </fieldset>
-
-        <fieldset className="lp-section">
-          <legend>Benchmark rule to inspect</legend>
-          <div className="lp-rules">
-            {RULE_ORDER.map((id) => (
-              <button
-                key={id}
-                type="button"
-                className="lp-rule"
-                aria-pressed={selectedRule === id}
-                onClick={() => {
-                  onChangeRule(id);
-                  setChartSource("selected");
-                }}
-              >
-                <span className="lp-dot" style={{ background: BASE_RULE_META[id].color }} />
-                <span>
-                  <strong>{BASE_RULE_META[id].name}</strong>
-                  <small>
-                    {id === "custom"
-                      ? `Save ${Math.round(customRule.saving_rate * 100)}%, ${Math.round(customRule.equity_share * 100)}% stocks, withdraw ${(customRule.withdrawal_rate * 100).toFixed(1)}%`
-                      : BASE_RULE_META[id].desc}
-                  </small>
-                </span>
-              </button>
-            ))}
-          </div>
-          {selectedRule === "custom" && (
-            <div className="lp-sliders">
-              {(
-                [
-                  ["saving_rate", "Save of income", 0, 40, 1],
-                  ["equity_share", "Stocks in savings", 0, 100, 5],
-                  ["withdrawal_rate", "Withdraw after retiring", 2, 8, 0.5],
-                ] as [keyof CustomRuleParams, string, number, number, number][]
-              ).map(([key, label, min, max, step]) => (
-                <label key={key} className="lp-slider">
-                  <span>
-                    {label}
-                    <b>{(customRule[key] * 100).toFixed(step < 1 ? 1 : 0)}%</b>
-                  </span>
-                  <input
-                    type="range"
-                    min={min}
-                    max={max}
-                    step={step}
-                    value={customRule[key] * 100}
-                    onChange={(e) => setCustom(key, Number(e.target.value))}
-                  />
-                </label>
-              ))}
-            </div>
-          )}
         </fieldset>
       </aside>
 
@@ -974,6 +1028,59 @@ export function EndUserView({
 
         {/* --- Interactive Chart Card --- */}
         <div className="lp-card lp-chart-card">
+          <div className="lp-compare">
+            <div>
+              <h2>Compare with another rule</h2>
+              <p>
+                Pick a rule to see it on the chart below. The plan at the top of the page does not
+                change.
+              </p>
+            </div>
+            <div className="lp-rules lp-rules-row" role="group" aria-label="Rule shown on the chart">
+              {ruleChoices.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="lp-rule"
+                  aria-pressed={c.id === shownRule}
+                  onClick={() => showRule(c.id)}
+                >
+                  <span className="lp-dot" style={{ background: c.color }} />
+                  <span>
+                    <strong>{c.name}</strong>
+                    <small>{c.text}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+            {chartSource === "selected" && selectedRule === "custom" && (
+              <div className="lp-sliders">
+                {(
+                  [
+                    ["saving_rate", "Save of income", 0, 40, 1],
+                    ["equity_share", "Stocks in savings", 0, 100, 5],
+                    ["withdrawal_rate", "Withdraw after retiring", 2, 8, 0.5],
+                  ] as [keyof CustomRuleParams, string, number, number, number][]
+                ).map(([key, label, min, max, step]) => (
+                  <label key={key} className="lp-slider">
+                    <span>
+                      {label}
+                      <b>{(customRule[key] * 100).toFixed(step < 1 ? 1 : 0)}%</b>
+                    </span>
+                    <input
+                      type="range"
+                      min={min}
+                      max={max}
+                      step={step}
+                      value={customRule[key] * 100}
+                      onChange={(e) => setCustom(key, Number(e.target.value))}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="lp-chart-toolbar">
             <div className="lp-pill-tabs" role="tablist" aria-label="Chart view">
               {(
@@ -997,24 +1104,6 @@ export function EndUserView({
             </div>
 
             <div className="lp-chart-actions">
-              {chartTab !== "compare" && (
-                <div className="lp-mini-toggle" role="group" aria-label="Rule shown on chart">
-                  <button
-                    type="button"
-                    aria-pressed={chartSource === "recommended"}
-                    onClick={() => setChartSource("recommended")}
-                  >
-                    Recommended
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={chartSource === "selected"}
-                    onClick={() => setChartSource("selected")}
-                  >
-                    {BASE_RULE_META[selectedRule].name}
-                  </button>
-                </div>
-              )}
               {chartTab === "compare" && (
                 <div className="lp-mini-toggle" role="group" aria-label="Comparison metric">
                   {(

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PlotlyLayout, PlotlyTrace } from "plotly.js-basic-dist-min";
 import { fetchExampleHouseholds, runSimulation, validateHousehold } from "../api";
 import { PlotlyChart } from "../components/PlotlyChart";
-import { formatPct, householdsMatch, monthlyToYearly, yearlyToMonthly } from "../format";
+import { needToday, formatPct, householdsMatch, monthlyToYearly, yearlyToMonthly } from "../format";
 import {
   BASE_RULE_META,
   CustomRuleParams,
@@ -199,7 +199,7 @@ export function PlannerPage() {
     // Need protection (lifecycle_sim/rules.py): never save so much that this year's
     // spending falls below this year's need.
     const yearlyPay = household.income + household.partner_income;
-    const needNow = household.spending_need + household.children * household.need_per_child;
+    const needNow = result?.need?.[0] ?? needToday(household).total;
     if (yearlyPay > 0) {
       saving = Math.min(saving, Math.max(0, 1 - needNow / yearlyPay));
     }

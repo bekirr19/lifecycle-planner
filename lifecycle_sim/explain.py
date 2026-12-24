@@ -10,7 +10,7 @@ from dataclasses import asdict, replace
 
 import numpy as np
 
-from .career import teacher_pay
+from .career import JOBS, job_pay, teacher_pay
 from .futures import Futures, draw_futures
 from .params import PAY_FLAT, PAY_GROWS, Household, Market, PayScenario
 from .recommend import fresh_seed, recommend
@@ -27,8 +27,8 @@ def career_table(h: Household, pay: PayScenario) -> list[dict]:
         row = {"age": age, "years": age - h.service_start_age,
                "pay": expected_pay(h, pay, t), "pay_grow_1pct": expected_pay(h, PAY_GROWS, t),
                "pay_flat": expected_pay(h, PAY_FLAT, t)}
-        if pay.path == "teacher":
-            p = teacher_pay(row["years"], pay.titles)
+        if pay.path in JOBS:
+            p = job_pay(pay.path, row["years"], pay.titles)
             row |= {"grade": p.grade, "step": p.step, "title": p.title}
         rows.append(row)
     return rows

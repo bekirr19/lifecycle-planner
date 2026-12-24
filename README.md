@@ -75,9 +75,12 @@ Pension: 32 years × 2% = 64%, times 70% = 44.8% of average pay 100 = 44.8. Year
 | Pension accrual | 2% per year, max 90% | Law 5510 (memurlar.net) |
 | Share of pay counted toward pension | 70% | Assumption |
 | Retirement age | 65 | Assumption, to check against SGK rules |
-| Pay | 1,057k TL/year | Teacher 1/4, July 2026 net pay plus family allowance (unofficial calculators) |
+| Pay | 1,041k TL/year | Teacher 5/2 with specialist title, worked out from the Law 657 pay table (July 2026), plus family allowance |
+| Pay over the career | Law 657 grades and steps | Teacher (with titles), clerk and nurse; `lifecycle_sim/career.py` |
 | Real pay growth / pay shock | 1% / 2% | Assumption ("Pay grows" scenario). Both 0 in "Pay stays the same" |
-| Spending need | 85.7% of pay, split by the TÜİK equivalence scale (adult 1, spouse 0.5, child 0.3) | TÜİK 2025 household saving rate 14.3% (Kurumsal Sektör Hesapları) |
+| Spending need | basics + rent or home loan + travel | Basics: 356k TL/year for a couple + 71k per child (TÜİK Household Budget Survey 2025: 33,521 TL a month per equivalent adult × 41.5% basic items × 1.4233 for prices to November 2026 × family size). Which items are basic is an assumption |
+| Rent / home loan | typed in; examples 349k TL/year | Average asking rent in Türkiye, November 2026: 29,099 TL a month (Endeksa). A loan payment is fixed in lira and shrinks with expected inflation (central bank survey, December 2026) |
+| Car / no car | 128k TL/year / 4.6% of average spending | Car: fuel for 13,581 km (TÜİK), tax, traffic insurance, inspection, service and tyres; buying it is left out. No car: public transport weights in TÜİK's 2026 consumer price basket |
 | Savings, child-cost years | 300k, 15 years | Example values |
 | Need protection | While working, a rule never saves so much that spending falls below that year's need | Our rule-family choice |
 | Saving rate of the three baselines | 10% for all | Same rate, so only the stock share differs |
@@ -86,12 +89,13 @@ Pension: 32 years × 2% = 64%, times 70% = 44.8% of average pay 100 = 44.8. Year
 
 | | Teacher family | Two civil servants |
 |---|---|---|
-| Who | Teacher 1/4, spouse not working, 2 children (4 and 10) | Memur 9/1 and nurse 5/1, both working, 1 child (2) |
+| Who | Specialist teacher 5/2, partner not working, 2 children (4 and 10) | Clerk 7/2 and nurse 7/2, both working, 1 child (2) |
 | Age / started work / retires | 35 / 23 / 65 | 30 / 23 / 65 |
-| Net pay, thousand TL a year | 1,057 (83,290 + 4,763 family allowance, ×12) | 886 (73,070 + 788 child allowance, ×12) and 1,019 (84,880 ×12) |
-| Savings / spending need / per child | 300 / 647 / 129 | 150 / 1,361 / 272 |
+| Net pay, thousand TL a year | 1,041 (82,023 + 4,763 family allowance, ×12) | 830 (68,374 + 788 child allowance, ×12) and 945 (78,728 ×12) |
+| Savings / basics / per child | 300 / 356 / 71 | 150 / 356 / 71 |
+| Home / car (assumed) | rents, no car | rents, has a car |
 
-Pay figures are July 2026 net amounts from unofficial calculators (gulsun.av.tr, ayboga.av.tr). Savings and spending needs are example values. The dual-earner pension uses one service history for the whole household, which is a simplification.
+Pay is worked out in `lifecycle_sim/career.py` with July 2026 coefficients; clerk and nurse rates reproduce published (unofficial) pay tables within 2 TL a month. Savings are example values. The dual-earner pension uses one service history for the whole household, which is a simplification.
 
 ## Known limits
 

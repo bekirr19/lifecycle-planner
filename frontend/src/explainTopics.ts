@@ -1,4 +1,4 @@
-import { formatGlide, formatMoney, formatPct, formatPerMonth, formatYearlyMoney, SourceKind } from "./format";
+import { needToday, formatGlide, formatMoney, formatPct, formatPerMonth, formatYearlyMoney, SourceKind } from "./format";
 import { FormulaId } from "./components/MathFormula";
 import {
   DEFAULT_MARKET,
@@ -105,7 +105,7 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
   const plan = rec?.this_year;
   const rule = rec?.rule;
   const totalPay = h.income + h.partner_income;
-  const totalNeed = h.spending_need + h.children * h.need_per_child;
+  const { total: totalNeed, text: needText } = needToday(h, plan?.need_parts);
   const serviceYears = Math.max(0, h.retire_age - h.service_start_age);
   const accrualRate = Math.min(mk.accrual_cap, mk.accrual * serviceYears);
   const effectivePensionShare = accrualRate * mk.pensionable_share;
@@ -140,7 +140,7 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
               },
               {
                 label: "Spending need this year (N₀)",
-                expression: `${formatYearlyMoney(h.spending_need)} base + ${h.children} × ${formatYearlyMoney(h.need_per_child)}`,
+                expression: needText,
                 result: formatYearlyMoney(totalNeed),
               },
               {
@@ -208,7 +208,7 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
           },
           {
             label: "Spending need benchmark (N₀)",
-            expression: `${formatYearlyMoney(h.spending_need)} adults + ${h.children} × ${formatYearlyMoney(h.need_per_child)} children (for ${mk.child_years} yrs)`,
+            expression: needText,
             result: formatYearlyMoney(totalNeed),
           },
           {
@@ -220,8 +220,18 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
         provenance: [
           {
             item: "Example household need baseline",
-            source: "published",
-            detail: "85.7% of disposable pay (TÜİK 2025 household saving rate = 14.3%), split by OECD/TÜİK equivalence scale (1.0 / 0.5 / 0.3).",
+            source: "review",
+            detail: "TÜİK 2025 spending per equivalent adult (33,521 TL a month × 41.5% basic items, in November 2026 prices) × family size (adult 1, partner 0.5, child 0.3). Counts food, home goods, clothing, communication, personal care, health, education and home bills. Which items count as basic is our choice: restaurants, tobacco, leisure and insurance are left out.",
+          },
+          {
+            item: "Home",
+            source: "review",
+            detail: "Rent is typed in; examples start from the average asking rent in Türkiye (29,099 TL a month, November 2026). Rent continues after retiring. A home-loan payment is fixed in lira, so expected inflation (central bank survey) makes it lighter each year.",
+          },
+          {
+            item: "Travel",
+            source: "review",
+            detail: "With a car: 128k TL a year for fuel (TÜİK average 13,581 km), tax, traffic insurance, inspection, service and tyres; buying the car is left out. Without a car: public transport share of TÜİK spending, by family size.",
           },
           {
             item: "Child-cost duration",
@@ -418,14 +428,14 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
         title: "CRRA Utility & Certainty-Equivalent Spending",
         kicker: "Economic Objective Function",
         plainSummary:
-          "CRRA (Constant Relative Risk Aversion) utility values extra consumption more when spending is low than when it is already high. Because raw utility numbers (e.g. 27.25) are hard to read, we invert the score into 'Certainty-Equivalent (CE) annual spending': the constant, risk-free yearly spending that gives the exact same lifetime satisfaction.",
+          "CRRA (Constant Relative Risk Aversion) utility values extra consumption more when spending is low than when it is already high. Because raw utility numbers have no natural unit and are hard to read, we invert the score into 'Certainty-Equivalent (CE) annual spending': the constant, risk-free yearly spending that gives the exact same lifetime satisfaction.",
         formulaId: "crra",
         researchSection: "sensitivity",
         liveSteps: [
           {
             label: "Risk aversion (γ) & discount factor (β)",
             expression: `γ = ${sc.gamma.toFixed(1)}, β = ${sc.beta.toFixed(2)}, floor = ${formatYearlyMoney(sc.c_floor)}, bequest λ = ${sc.bequest_weight.toFixed(1)}`,
-            result: sc.gamma === 1 ? "Log utility u(c)=ln(c)" : "Concave CRRA",
+            result: sc.gamma === 1 ? "Log utility u(x)=ln(x)" : "Concave CRRA",
           },
           {
             label: "Raw discounted lifetime score (U)",
@@ -523,6 +533,8 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
       const pathDesc =
         pay.path === "teacher"
           ? `Law 657 teacher grades/steps (${firstPt?.grade}/${firstPt?.step} ${firstPt?.title ?? ""} → ${lastPt?.grade}/${lastPt?.step} ${lastPt?.title ?? ""})${pay.titles === false ? " · titles off" : " · Specialist 10y, Head 20y"}`
+          : pay.path === "clerk"
+            ? `Law 657 grades/steps, clerk (you) and nurse (partner): ${firstPt?.grade}/${firstPt?.step} → ${lastPt?.grade}/${lastPt?.step}, no titles`
           : pay.path === "public"
             ? "Public-sector graduate age-earnings curve (Aktuğ 2017; Aktuğ, Kuzubaş & Torul 2021)"
             : `Real growth g_Y = ${formatPct(pay.real_growth)}/yr · shock vol σ_Y = ${formatPct(pay.shock_vol)}`;
@@ -533,6 +545,8 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
         plainSummary:
           pay.path === "teacher"
             ? "During working years, pay follows the Turkish Law 657 grade/step scale (9/1 to 1/4, +1 bonus step per 8 clean years) plus Specialist (10 yrs) and Head teacher (20 yrs) titles, scaled to your starting pay. Past lower-pay years are included when computing the Law 5510 career-average pension."
+            : pay.path === "clerk"
+            ? "During working years, both partners climb the Law 657 grade/step scale (9/1 to 1/4, +1 bonus step per 8 clean years), each with the pay rates of their own job. There are no career titles, and promotions that need an exam are left out."
             : "During working years, real net pay follows the selected career or growth profile plus lognormal shocks. At retirement, income switches to a simplified Law 5510 pension based on service years and career-average net pay.",
         formulaId: "income",
         researchSection: "formulas",
@@ -562,11 +576,13 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
         ],
         provenance: [
           {
-            item: pay.path === "teacher" ? "Law 657 grade/step + ÖMK career titles" : pay.path === "public" ? "Public-sector graduate curve (Aktuğ 2017/2021)" : "Pay trend & shock assumption",
+            item: pay.path === "teacher" ? "Law 657 grade/step + ÖMK career titles" : pay.path === "clerk" ? "Law 657 grade/step, clerk and nurse" : pay.path === "public" ? "Public-sector graduate curve (Aktuğ 2017/2021)" : "Pay trend & shock assumption",
             source: pay.path ? "published" : "review",
             detail:
               pay.path === "teacher"
                 ? "July–Dec 2026 civil-servant pay coefficients, Law 7417 additional indicators, Specialist (10y) & Head teacher (20y) title pay — gross verified against published 1/1 teacher payslip."
+                : pay.path === "clerk"
+                  ? "July–Dec 2026 coefficients and each job's additional indicator; pay rates by grade reproduce published (unofficial) clerk and nurse pay tables within 2 TL a month. Night shifts and hospital performance pay are left out."
                 : pay.path === "public"
                   ? "Published empirical log-income-by-age profile for Turkish public-sector university graduates (+69% from age 22 to 57)."
                   : "Constant-slope scenario kept for comparison against actual Turkish career scales.",
@@ -671,13 +687,29 @@ export function buildGovernanceRows(params: {
       ],
     },
     {
+      item: "Clerk and nurse pay scale (Law 657)",
+      category: "parameter",
+      value: "9/1 → 1/4 (+1/8y), no titles",
+      source: "published",
+      whoDecided: "Turkish Law 657; rates from published pay tables",
+      rationale:
+        "Same grade/step table as teachers, with each job's own additional indicator and pay rates. Reproduces published clerk and nurse pay tables within 2 TL a month.",
+      limitation:
+        "The pay tables are unofficial calculators. Exam promotions, night shifts and hospital performance pay are left out; both partners share one service start.",
+      links: [
+        { label: "Clerk pay table", href: "https://saffetcelik.com.tr/blog/memur-2026-maasi" },
+        { label: "Nurse pay table", href: "https://saffetcelik.com.tr/blog/hemsire-2026-maasi" },
+        { label: "Additional indicators", href: "https://sinavdefteri.com/rehber/memur-maaslari/ek-gosterge-tablosu/" },
+      ],
+    },
+    {
       item: "Public-sector graduate pay profile",
       category: "parameter",
       value: "+69% from age 22 to 57",
       source: "published",
       whoDecided: "Aktuğ (2017) & Aktuğ, Kuzubaş & Torul (2021)",
       rationale:
-        "Empirical log-income-by-age profile for public-sector university graduates in Türkiye (used for the two civil servants household and partner path).",
+        "Empirical log-income-by-age profile for public-sector university graduates in Türkiye (used when a partner's job is not known, and for comparison).",
       limitation: "Cross-sectional age-group comparison rather than one cohort tracked longitudinally.",
       links: [
         { label: "Empirical Economics (2021)", href: "https://doi.org/10.1007/s00181-020-01848-w" },
@@ -716,11 +748,15 @@ export function buildGovernanceRows(params: {
     {
       item: "Example household spending need baseline",
       category: "parameter",
-      value: `${formatYearlyMoney(h.spending_need)} + ${h.children} × ${formatYearlyMoney(h.need_per_child)}`,
-      source: "published",
-      whoDecided: "TÜİK 2025 data (editable by user)",
-      rationale: "85.7% of pay (complement of TÜİK 2025 household saving rate 14.3%), split via OECD/TÜİK equivalence scale (adult 1.0, partner 0.5, child 0.3).",
-      limitation: `All child costs end simultaneously after ${mk.child_years} years.`,
+      value: needToday(h).text,
+      source: "review",
+      whoDecided: "TÜİK 2025 data + our choice of basic items (editable by user)",
+      rationale: "TÜİK 2025 spending per equivalent adult (33,521 TL a month × 41.5% basic items, in November 2026 prices) × family size (adult 1, partner 0.5, child 0.3), plus the family's own rent or home loan, plus car or public transport costs. It does not depend on pay.",
+      links: [
+        { label: "TÜİK spending per adult (Diken)", href: "https://www.diken.com.tr/naki-bakir-tuketimin-agirlik-merkezi-zorunlu-harcamalara-kaymaya-devam-ediyor/" },
+        { label: "TÜİK spending shares (CNBC-e)", href: "https://www.cnbce.com/veriler/tuik-son-tabloyu-acikladi-konut-kira-ulastirma-hangi-kaleme-ne-kadar-harcadik-h30893" },
+      ],
+      limitation: `Leaves out buying a car or home, restaurants, tobacco, leisure and insurance. All child costs end simultaneously after ${mk.child_years} years.`,
     },
     {
       item: "Need protection guard (protect_need)",

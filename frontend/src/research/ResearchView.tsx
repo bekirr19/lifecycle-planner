@@ -7,7 +7,7 @@ import {
   ResearchSectionId,
   SOURCE_BADGE_LABELS,
 } from "../explainTopics";
-import {
+import { needToday,
   formatGlide,
   formatMoney,
   formatPct,
@@ -147,6 +147,8 @@ export function ResearchView({
     name:
       payScenario === "career"
         ? "Teacher career"
+        : payScenario === "civil"
+          ? "Clerk and nurse"
         : payScenario === "public"
           ? "Public-sector graduate"
           : payScenario === "flat"
@@ -154,13 +156,13 @@ export function ResearchView({
             : "Pay grows",
     real_growth: defaultPayGrowth,
     shock_vol: defaultPayVol,
-    path: payScenario === "career" ? "teacher" : payScenario === "public" ? "public" : null,
+    path: payScenario === "career" ? "teacher" : payScenario === "civil" ? "clerk" : payScenario === "public" ? "public" : null,
     titles: true,
   };
   const titlesEnabled = overrides.pay?.titles ?? payActive.titles !== false;
 
   const totalPay = household.income + household.partner_income;
-  const totalNeed = household.spending_need + household.children * household.need_per_child;
+  const totalNeed = needToday(household, rec?.this_year.need_parts).total;
   const serviceYears = Math.max(0, household.retire_age - household.service_start_age);
   const accrualRate = Math.min(market.accrual_cap, market.accrual * serviceYears);
   const effectivePensionPct = accrualRate * market.pensionable_share;
@@ -324,7 +326,7 @@ export function ResearchView({
       const traces: PlotlyTrace[] = [
         { type: "scatter", mode: "lines", name: "5th", x: ages, y: rb.income_p5, line: { width: 0 }, showlegend: false, hovertemplate: "5th pct: %{y:,.0f}k<extra></extra>" },
         { type: "scatter", mode: "lines", name: "Income 90% band", x: ages, y: rb.income_p95, fill: "tonexty", fillcolor: blueFill, line: { width: 0 }, hovertemplate: "95th pct: %{y:,.0f}k<extra></extra>" },
-        { type: "scatter", mode: "lines", name: payActive.path === "teacher" ? "Teacher 657 / 5510" : "Income / 5510", x: ages, y: rb.income_p50, line: { color: blue, width: 2.5 }, hovertemplate: "<b>Income: %{y:,.0f}k TL</b><extra></extra>" },
+        { type: "scatter", mode: "lines", name: payActive.path === "clerk" ? "Clerk + nurse 657 / 5510" : payActive.path === "teacher" ? "Teacher 657 / 5510" : "Income / 5510", x: ages, y: rb.income_p50, line: { color: blue, width: 2.5 }, hovertemplate: "<b>Income: %{y:,.0f}k TL</b><extra></extra>" },
         { type: "scatter", mode: "lines", name: "Median spending", x: ages, y: rb.consumption_median, line: { color: accent, width: 2.1 }, hovertemplate: "Spending: %{y:,.0f}k TL<extra></extra>" },
         { type: "scatter", mode: "lines", name: "Spending need", x: ages, y: rb.need, line: { color: ink, width: 1.5, dash: "dash" }, hovertemplate: "Need: %{y:,.0f}k TL<extra></extra>" },
       ];
@@ -496,11 +498,11 @@ export function ResearchView({
     {
       id: "income",
       values:
-        payActive.path === "teacher" && rec?.career_path?.length
+        (payActive.path === "teacher" || payActive.path === "clerk") && rec?.career_path?.length
           ? [
               ["Starting pay Y₀", `${formatYearlyMoney(totalPay)}/yr (${rec.career_path[0].grade}/${rec.career_path[0].step})`],
               ["End of career", `${formatYearlyMoney(rec.career_path[rec.career_path.length - 1].pay)}/yr (${rec.career_path[rec.career_path.length - 1].grade}/${rec.career_path[rec.career_path.length - 1].step})`],
-              ["Titles & shock σ_Y", `${titlesEnabled ? "Uzman + Başöğretmen" : "No titles"} · ${(payActive.shock_vol * 100).toFixed(1)}%`],
+              ["Titles & shock σ_Y", `${payActive.path === "teacher" && titlesEnabled ? "Uzman + Başöğretmen" : "No titles"} · ${(payActive.shock_vol * 100).toFixed(1)}%`],
             ]
           : [
               ["Starting pay Y₀", `${formatYearlyMoney(totalPay)}/yr`],
@@ -510,6 +512,8 @@ export function ResearchView({
       why:
         payActive.path === "teacher"
           ? "Uses Turkish Law 657 grades/steps (9/1 → 1/4, +1 bonus step per 8 yrs), Law 7417 additional indicators, and Specialist (10y) / Head teacher (20y) allowances with July–Dec 2026 coefficients; gross verified against the published 1/1 payslip."
+          : payActive.path === "clerk"
+            ? "Both partners climb the Law 657 grade/step table (9/1 → 1/4, +1 bonus step per 8 yrs), each with their own job's pay rates. No career titles; exam promotions are left out. Rates reproduce published clerk and nurse pay tables."
           : payActive.path === "public"
             ? "Empirical age-earnings profile of Turkish public-sector university graduates from Aktuğ (2017) and Aktuğ, Kuzubaş & Torul (2021)."
             : "Simple constant-growth scenario kept for direct comparison against Law 657 and Aktuğ career curves.",
@@ -557,9 +561,9 @@ export function ResearchView({
     income: {
       formula: "income",
       facts:
-        payActive.path === "teacher" && rec?.career_path?.length
+        (payActive.path === "teacher" || payActive.path === "clerk") && rec?.career_path?.length
           ? [
-              ["Grade & title", `${rec.career_path[0].grade}/${rec.career_path[0].step} → ${rec.career_path[rec.career_path.length - 1].grade}/${rec.career_path[rec.career_path.length - 1].step} (${titlesEnabled ? "Uzman/Head" : "no titles"})`],
+              ["Grade & title", `${rec.career_path[0].grade}/${rec.career_path[0].step} → ${rec.career_path[rec.career_path.length - 1].grade}/${rec.career_path[rec.career_path.length - 1].step} (${payActive.path === "teacher" && titlesEnabled ? "Uzman/Head" : "no titles"})`],
               ["Pay path", `${formatYearlyMoney(totalPay)} → ${formatYearlyMoney(rec.career_path[rec.career_path.length - 1].pay)}/yr`],
               ["5510 Pension", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.pension)}/yr (${serviceYears} yrs)` : `${formatPct(effectivePensionPct)}`],
             ]
@@ -725,6 +729,7 @@ export function ResearchView({
                 {(
                   [
                     ["career", "Teacher 657"],
+                    ["civil", "Clerk + nurse 657"],
                     ["public", "Public (Aktuğ)"],
                     ["grow", "Old +1%/yr"],
                     ["flat", "Flat real"],
