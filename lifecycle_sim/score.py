@@ -1,8 +1,12 @@
 """Consumption utility score and bounded policy grid search.
 
 Draft objective for advisor review (Dr. Fatih Ozhamaratli):
-- Concave CRRA utility u(c) = (c_eff^(1 - gamma) - 1) / (1 - gamma) for gamma != 1,
-  and u(c) = ln(c_eff) for gamma == 1, where c_eff = max(c, c_floor).
+- Concave CRRA utility u(x) = (x^(1 - gamma) - 1) / (1 - gamma) for gamma != 1,
+  and u(x) = ln(x) for gamma == 1, where x = max(c, c_floor) / c_ref.
+- c_ref (1,000 thousand TL) only sets the unit. It does not change which rule wins or the
+  certainty equivalent, but it keeps x near 1. Without it, c^(1 - gamma) is about 1e-21 at
+  gamma = 8, the "- 1" rounds it away, every rule gets the same score and the search
+  returns the first rule in the grid.
 - Zero consumption (C_t = 0) is floored at c_floor (default 1.0 thousand TL/year)
   so utility stays finite while strongly penalising near-zero spending.
 - Terminal wealth W_T is weighted by bequest_weight (default 0.0: pure consumption
@@ -29,6 +33,7 @@ class ScoreConfig:
     beta: float = 0.97          # yearly discount factor in (0, 1]
     c_floor: float = 1.0        # floor for C_t = 0 handling, thousand TL/year (> 0)
     bequest_weight: float = 0.0 # weight on terminal wealth utility u(W_T) (>= 0)
+    c_ref: float = 1000.0       # unit of spending inside u(), thousand TL/year (> 0)
 
     def __post_init__(self) -> None:
         if self.gamma <= 0:
@@ -39,6 +44,8 @@ class ScoreConfig:
             raise ValueError("c_floor must be positive")
         if self.bequest_weight < 0:
             raise ValueError("bequest_weight must be non-negative")
+        if self.c_ref <= 0:
+            raise ValueError("c_ref must be positive")
 
 
 DEFAULT_SCORE_CONFIG = ScoreConfig()
@@ -46,7 +53,7 @@ DEFAULT_SCORE_CONFIG = ScoreConfig()
 
 def crra_utility(values: np.ndarray, cfg: ScoreConfig = DEFAULT_SCORE_CONFIG) -> np.ndarray:
     """Evaluate concave CRRA utility elementwise with a positive floor."""
-    eff = np.maximum(np.asarray(values, dtype=float), cfg.c_floor)
+    eff = np.maximum(np.asarray(values, dtype=float), cfg.c_floor) / cfg.c_ref
     if np.isclose(cfg.gamma, 1.0):
         return np.log(eff)
     one_minus_g = 1.0 - cfg.gamma
@@ -79,12 +86,12 @@ class ScoreSummary:
 def _utility_inverse(u_per_period: float, cfg: ScoreConfig) -> float:
     """Invert CRRA utility u(c) back to certainty-equivalent consumption (thousand TL/yr)."""
     if np.isclose(cfg.gamma, 1.0):
-        return float(np.exp(u_per_period))
+        return float(cfg.c_ref * np.exp(u_per_period))
     one_minus_g = 1.0 - cfg.gamma
     inner = 1.0 + one_minus_g * u_per_period
     if inner <= 0.0:
         return float(cfg.c_floor)
-    return float(np.power(inner, 1.0 / one_minus_g))
+    return float(cfg.c_ref * np.power(inner, 1.0 / one_minus_g))
 
 
 def score_result(result: Result, cfg: ScoreConfig = DEFAULT_SCORE_CONFIG) -> ScoreSummary:

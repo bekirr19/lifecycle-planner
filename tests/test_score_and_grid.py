@@ -43,7 +43,7 @@ def test_hand_checked_tiny_grid_matches_within_1e_8():
     )
     m = Market(end_age=62, safe_return=0.02)
     fut = fixed_futures([0.10, -0.20, 0.05])
-    cfg = ScoreConfig(gamma=1.0, beta=0.95, c_floor=1.0, bequest_weight=0.0)
+    cfg = ScoreConfig(gamma=1.0, beta=0.95, c_floor=1.0, bequest_weight=0.0, c_ref=1.0)
 
     # Hand-calculated consumption paths for all 8 combinations of
     # saving_rate in {0.10, 0.20}, equity_share in {0.0, 0.50}, withdrawal_rate in {0.04, 0.10}.
@@ -86,7 +86,7 @@ def test_hand_checked_tiny_grid_matches_within_1e_8():
 
 def test_crra_gamma_two_matches_closed_form_and_is_concave():
     """For gamma=2, u(c) = 1 - 1/c. Concavity rewards smooth spending over volatile spending."""
-    cfg = ScoreConfig(gamma=2.0, beta=1.0, c_floor=1.0)
+    cfg = ScoreConfig(gamma=2.0, beta=1.0, c_floor=1.0, c_ref=1.0)
     vals = np.array([10.0, 50.0, 100.0])
     expected = 1.0 - 1.0 / vals
     assert crra_utility(vals, cfg).tolist() == pytest.approx(expected.tolist(), abs=1e-12)
@@ -107,6 +107,39 @@ def test_crra_gamma_two_matches_closed_form_and_is_concave():
     assert s.certainty_equivalent == pytest.approx(900.0, abs=1e-9)
 
 
+def test_high_risk_aversion_still_tells_rules_apart():
+    """At gamma=8 the scores used to round to one value, so the search returned its first rule."""
+    cfg = ScoreConfig(gamma=8.0)
+    low, high = crra_utility(np.array([700.0, 1000.0]), cfg)
+    assert high > low
+
+    gs = grid_search(
+        TEACHER_FAMILY, Market(), PAY_GROWS, draw_futures(2026, 200, 95, Market()),
+        saving_rates=[0.0, 0.05, 0.10, 0.15], equity_shares=[None], withdrawal_rates=[0.04],
+        cfg=cfg, glide_starts=[80, 100, 120],
+    )
+    assert len({c.score for c in gs.candidates}) == gs.n_evaluated
+    assert gs.best.rule.saving_rate > 0
+    assert 500 < gs.best.certainty_equivalent < 2000
+
+
+@pytest.mark.parametrize("gamma", [1.0, 2.0, 5.0])
+def test_spending_unit_does_not_change_ranking_or_certainty_equivalent(gamma):
+    fut = draw_futures(2026, 200, 95, Market())
+    runs = [
+        grid_search(
+            TEACHER_FAMILY, Market(), PAY_GROWS, fut,
+            saving_rates=[0.0, 0.10, 0.20], equity_shares=[None], withdrawal_rates=[0.04],
+            cfg=ScoreConfig(gamma=gamma, c_ref=c_ref), glide_starts=[80, 120],
+        )
+        for c_ref in (1.0, 1000.0)
+    ]
+    order = [[(c.rule.saving_rate, c.rule.glide_start) for c in r.candidates] for r in runs]
+    assert order[0] == order[1]
+    ces = [[c.certainty_equivalent for c in r.candidates] for r in runs]
+    assert ces[0] == pytest.approx(ces[1], rel=1e-3)
+
+
 def test_zero_consumption_uses_floor_and_bequest_weight_adds_terminal_term():
     h = Household(
         age=60, service_start_age=60, retire_age=61, income=100.0, partner_income=0.0,
@@ -119,13 +152,13 @@ def test_zero_consumption_uses_floor_and_bequest_weight_adds_terminal_term():
     rule = Rule("all-save", saving_rate=1.0, equity_share=0.0, withdrawal_rate=0.0, protect_need=False)
     res = simulate(h, rule, m, PAY_FLAT, fixed_futures([0.0, 0.0]))
 
-    cfg_no_bequest = ScoreConfig(gamma=1.0, beta=0.95, c_floor=1.0, bequest_weight=0.0)
+    cfg_no_bequest = ScoreConfig(gamma=1.0, beta=0.95, c_floor=1.0, bequest_weight=0.0, c_ref=1.0)
     s0 = score_result(res, cfg_no_bequest)
     # u(0) -> ln(1.0) = 0, u(1.4) = ln(1.4)
     expected_no_bequest = 0.0 + 0.95 * math.log(1.4)
     assert s0.mean == pytest.approx(expected_no_bequest, abs=1e-12)
 
-    cfg_bequest = ScoreConfig(gamma=1.0, beta=0.95, c_floor=1.0, bequest_weight=0.5)
+    cfg_bequest = ScoreConfig(gamma=1.0, beta=0.95, c_floor=1.0, bequest_weight=0.5, c_ref=1.0)
     s1 = score_result(res, cfg_bequest)
     expected_bequest = expected_no_bequest + 0.5 * (0.95 ** 2) * math.log(100.0)
     assert s1.mean == pytest.approx(expected_bequest, abs=1e-12)

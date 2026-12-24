@@ -55,13 +55,13 @@ def test_when_no_rule_qualifies_the_least_short_one_is_chosen():
 
 
 def test_this_year_plan_by_hand():
-    # Teacher family: pay 1,057k, need 647 + 2 x 129 = 905k. Save 5%: 52.85k, spend 1,004.15k.
-    # Savings after: 300 + 52.85 = 352.85k; stocks (120 - 35)% = 85% -> 299.92k, bonds 52.93k.
+    # Teacher family: pay 1,041k, need 356 + 2 x 71 + rent 349 = 847k plus public transport. Save 5%: 52.05k, spend 988.95k.
+    # Savings after: 300 + 52.05 = 352.05k; stocks (120 - 35)% = 85% -> 299.24k, bonds 52.81k.
     p = this_year_plan(TEACHER_FAMILY, Rule("r", 0.05, None, 0.04, glide_start=120), M)
-    assert p.working and p.need == pytest.approx(905.0)
-    assert p.save == pytest.approx(52.85) and p.spend == pytest.approx(1004.15)
+    assert p.working and p.need == pytest.approx(847.0 + 55.306, abs=0.01)
+    assert p.save == pytest.approx(52.05) and p.spend == pytest.approx(988.95)
     assert not p.need_guard_binding
-    assert p.equity == pytest.approx(0.85 * 352.85) and p.bonds == pytest.approx(0.15 * 352.85)
+    assert p.equity == pytest.approx(0.85 * 352.05) and p.bonds == pytest.approx(0.15 * 352.05)
 
 
 def test_this_year_plan_need_guard_lowers_saving():
@@ -104,3 +104,32 @@ def test_recommend_endpoint():
 def test_recommend_rejects_bad_inputs():
     bad = replace(TEACHER_FAMILY, retire_age=30)
     assert client.post("/recommend", json={"household": asdict(bad)}).status_code == 422
+
+
+def test_recommend_returns_all_grid_candidates_trace_and_supports_overrides():
+    res = client.post(
+        "/recommend",
+        json={
+            "household": asdict(TEACHER_FAMILY),
+            "n_paths": 150,
+            "max_short_share": 0.10,
+            "overrides": {"score": {"beta": 0.99, "bequest_weight": 1.0}},
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    candidates = data["search"]["candidates"]
+    assert len(candidates) == len(SEARCH_SAVING_RATES) * len(SEARCH_GLIDE_STARTS)
+    selected = [c for c in candidates if c["selected"]]
+    assert len(selected) == 1
+    assert selected[0]["saving_rate"] == data["rule"]["saving_rate"]
+    assert selected[0]["glide_start"] == data["rule"]["glide_start"]
+    assert data["score_config"]["beta"] == 0.99
+    assert data["search"]["max_short_share"] == 0.10
+
+    trace = data["deterministic_trace"]
+    assert len(trace) == data["market"]["end_age"] - TEACHER_FAMILY.age + 1
+    # Verify exact Equation 1 consistency on every single row of the audit ledger.
+    for row in trace:
+        assert row["invested"] == pytest.approx(row["wealth_start"] + row["income"] - row["consumption"])
+        assert row["wealth_end"] == pytest.approx(row["invested"] * (1.0 + row["portfolio_return"]))

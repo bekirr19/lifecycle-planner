@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateHousehold } from "./api";
-import {
+import { buildExplainContent, buildGovernanceRows, ExplainTopicId } from "./explainTopics";
+import { householdsMatch, needToday,
   buildAssumptionRows,
   formatMoney,
   formatGlide,
@@ -10,7 +11,7 @@ import {
   monthlyToYearly,
   yearlyToMonthly,
 } from "./format";
-import { DEFAULT_HOUSEHOLD, ExampleHousehold, MarketParams } from "./types";
+import { DEFAULT_HOUSEHOLD, DEFAULT_SCORE_CONFIG, ExampleHousehold, MarketParams } from "./types";
 
 const SAMPLE_MARKET: MarketParams = {
   end_age: 90,
@@ -72,6 +73,11 @@ describe("dynamic assumption attribution", () => {
       spending_need: 1300,
       need_per_child: 150,
       children: 1,
+      housing: "rent",
+      rent: 349,
+      mortgage_payment: 0,
+      mortgage_years: 0,
+      car: true,
     },
   };
 
@@ -130,5 +136,69 @@ describe("recommendation card formatting", () => {
   it("shows a yearly saving as a monthly amount", () => {
     expect(formatPerMonth(52.85)).toBe("4.4k TL");
     expect(formatPerMonth(1200)).toBe("100k TL");
+  });
+});
+
+describe("transparency drawer and governance provenance", () => {
+  it("keeps DEFAULT_HOUSEHOLD synced with Law 657 grade 5/2 teacher family", () => {
+    expect(DEFAULT_HOUSEHOLD.income).toBe(1041);
+    expect(DEFAULT_HOUSEHOLD.spending_need).toBe(356);
+    expect(DEFAULT_HOUSEHOLD.need_per_child).toBe(71);
+  });
+
+  it("counts rent, loan and owner homes in the need", () => {
+    const h = { ...DEFAULT_HOUSEHOLD, mortgage_payment: 240 };
+    expect(needToday(h)).toEqual({ total: 356 + 142 + 349, text: "356k TL basics + 2 × 71k TL children + 349k TL rent" });
+    expect(needToday({ ...h, housing: "own" }).total).toBe(498);
+    expect(needToday({ ...h, housing: "mortgage", mortgage_years: 5 }).total).toBe(738);
+    expect(needToday({ ...h, housing: "mortgage", mortgage_years: 0 }).total).toBe(498);
+    expect(needToday(h, { basics: 356, children: 142, home: 349, travel: 55 }).total).toBe(902);
+  });
+
+  it("treats a different home or car as a changed household", () => {
+    expect(householdsMatch(DEFAULT_HOUSEHOLD, { ...DEFAULT_HOUSEHOLD })).toBe(true);
+    expect(householdsMatch(DEFAULT_HOUSEHOLD, { ...DEFAULT_HOUSEHOLD, car: true })).toBe(false);
+    expect(householdsMatch(DEFAULT_HOUSEHOLD, { ...DEFAULT_HOUSEHOLD, housing: "own" })).toBe(false);
+  });
+
+  it("builds complete formula and live provenance content for every inspectable topic", () => {
+    const topics: ExplainTopicId[] = [
+      "this_year_save",
+      "this_year_spend",
+      "asset_split",
+      "wealth_projection",
+      "shortfall_risk",
+      "crra_score",
+      "grid_search",
+      "income_pension",
+    ];
+    for (const topic of topics) {
+      const content = buildExplainContent(topic, {
+        household: DEFAULT_HOUSEHOLD,
+        selectedRule: "age",
+        sim: null,
+        rec: null,
+      });
+      expect(content.liveSteps.length).toBeGreaterThanOrEqual(2);
+      expect(content.provenance.length).toBeGreaterThanOrEqual(2);
+      expect(content.theoryNote.length).toBeGreaterThan(20);
+    }
+  });
+
+  it("classifies both behavioral rules and parameters in the governance matrix", () => {
+    const rows = buildGovernanceRows({
+      household: DEFAULT_HOUSEHOLD,
+      market: SAMPLE_MARKET,
+      payScenario: { name: "Pay grows", real_growth: 0.01, shock_vol: 0.02 },
+      scoreConfig: DEFAULT_SCORE_CONFIG,
+      maxShortShare: 0.05,
+      nPaths: 1000,
+      seed: 2026,
+    });
+    expect(rows.some((r) => r.source === "design")).toBe(true);
+    expect(rows.some((r) => r.source === "published")).toBe(true);
+    expect(rows.some((r) => r.source === "review")).toBe(true);
+    expect(rows.some((r) => r.item.includes("Law 657"))).toBe(true);
+    expect(rows.some((r) => r.item.includes("shock volatility"))).toBe(true);
   });
 });

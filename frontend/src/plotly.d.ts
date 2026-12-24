@@ -22,6 +22,8 @@ declare module "plotly.js-basic-dist-min" {
   }
 
   export interface PlotlyLayout {
+    autosize?: boolean;
+    width?: number;
     margin?: { l?: number; r?: number; t?: number; b?: number };
     height?: number;
     paper_bgcolor?: string;
@@ -63,6 +65,7 @@ declare module "plotly.js-basic-dist-min" {
       layout?: PlotlyLayout,
       config?: PlotlyConfig
     ): Promise<HTMLElement>;
+    relayout(root: HTMLElement, update: Partial<PlotlyLayout>): Promise<HTMLElement>;
     purge(root: HTMLElement): void;
     Plots: {
       resize(root: HTMLElement): void;

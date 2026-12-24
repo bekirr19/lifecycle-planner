@@ -17,20 +17,31 @@ const DEFAULT_CONFIG: PlotlyConfig = {
 
 export function PlotlyChart({ data, layout, ariaLabel, className }: PlotlyChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    void Plotly.react(el, data, layout, DEFAULT_CONFIG);
+    const width = Math.floor(el.getBoundingClientRect().width);
+    const sizedLayout: PlotlyLayout = {
+      autosize: true,
+      ...layout,
+      ...(width > 0 ? { width } : {}),
+    };
+    void Plotly.react(el, data, sizedLayout, DEFAULT_CONFIG);
   }, [data, layout]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
-    const observer = new ResizeObserver(() => {
-      if (containerRef.current) {
-        Plotly.Plots.resize(containerRef.current);
+    const observer = new ResizeObserver((entries) => {
+      const target = containerRef.current;
+      if (!target) return;
+      const nextWidth = Math.floor(entries[0]?.contentRect.width ?? target.clientWidth);
+      if (nextWidth > 0) {
+        void Plotly.relayout(target, { width: nextWidth });
       }
     });
     observer.observe(el);

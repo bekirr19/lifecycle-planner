@@ -1,5 +1,6 @@
 import {
   ExampleHousehold,
+  NeedParts,
   Household,
   MarketParams,
   PayScenarioId,
@@ -45,7 +46,7 @@ export function formatScore(x: number): string {
   return x.toFixed(2);
 }
 
-export type SourceKind = "user" | "published" | "review" | "setting";
+export type SourceKind = "user" | "published" | "design" | "review" | "setting";
 
 export interface SourceLink {
   label: string;
@@ -58,6 +59,7 @@ export interface AssumptionRow {
   unit: string;
   source: SourceKind;
   basis: string;
+  limitation?: string;
   links?: SourceLink[];
 }
 
@@ -71,8 +73,27 @@ export function householdsMatch(a: Household, b: Household): boolean {
     a.wealth === b.wealth &&
     a.spending_need === b.spending_need &&
     a.need_per_child === b.need_per_child &&
-    a.children === b.children
+    a.children === b.children &&
+    a.housing === b.housing &&
+    a.rent === b.rent &&
+    a.mortgage_payment === b.mortgage_payment &&
+    a.mortgage_years === b.mortgage_years &&
+    a.car === b.car
   );
+}
+
+/** This year's need and how it adds up. Travel is priced by the simulator, so it is only
+ *  included once a response with `parts` is there. */
+export function needToday(h: Household, parts?: NeedParts): { total: number; text: string } {
+  const home =
+    parts?.home ??
+    (h.housing === "rent" ? h.rent : h.housing === "mortgage" && h.mortgage_years > 0 ? h.mortgage_payment : 0);
+  const kids = h.children * h.need_per_child;
+  const text = [`${formatYearlyMoney(h.spending_need)} basics`];
+  if (kids > 0) text.push(`${h.children} × ${formatYearlyMoney(h.need_per_child)} children`);
+  if (home > 0) text.push(`${formatYearlyMoney(home)} ${h.housing === "rent" ? "rent" : "home loan"}`);
+  if (parts && parts.travel > 0) text.push(`${formatYearlyMoney(parts.travel)} ${h.car ? "car" : "public transport"}`);
+  return { total: h.spending_need + kids + home + (parts?.travel ?? 0), text: text.join(" + ") };
 }
 
 export function buildAssumptionRows(params: {
@@ -102,7 +123,7 @@ export function buildAssumptionRows(params: {
   const pensionAccrual = Math.min(mk.accrual_cap, mk.accrual * serviceYears);
 
   const ownPayBasis = isUnmodifiedPreset
-    ? `${activePreset.name} preset — July 2026 net pay from unofficial civil-servant calculators.`
+    ? `${activePreset.name} preset — July 2026 net pay worked out from the Law 657 pay table, plus family or child allowance.`
     : "Custom value entered by user.";
 
   const partnerPayBasis = isUnmodifiedPreset
@@ -141,8 +162,8 @@ export function buildAssumptionRows(params: {
       basis: ownPayBasis,
       links: isUnmodifiedPreset
         ? [
-            { label: "gulsun.av.tr", href: "https://gulsun.av.tr/memur_maaslari/" },
-            { label: "ayboga.av.tr", href: "https://ayboga.av.tr/memur-maasi-hesaplama/" },
+            { label: "Clerk pay table", href: "https://saffetcelik.com.tr/blog/memur-2026-maasi" },
+            { label: "Teacher payslip", href: "https://www.memurlar.net/maas/ogretmen/" },
           ]
         : undefined,
     },
@@ -163,12 +184,12 @@ export function buildAssumptionRows(params: {
         : "Custom starting wealth entered by user.",
     },
     {
-      parameter: "Basic spending need",
+      parameter: "Basics (without rent and travel)",
       value: formatMoney(h.spending_need),
       unit: "per year (real)",
       source: isUnmodifiedPreset ? "review" : "user",
       basis: isUnmodifiedPreset
-        ? "Example: 85.7% of pay (TÜİK 2025 household saving rate 14.3%), split with the TÜİK equivalence scale (adult 1, partner 0.5, child 0.3). Target used to measure shortfall, not a guaranteed floor."
+        ? "Example: TÜİK 2025 spending per equivalent adult (33,521 TL a month × 41.5% basic items, in November 2026 prices) × family size (adult 1, partner 0.5, child 0.3). Target used to measure shortfall, not a guaranteed floor."
         : "Target used to measure shortfall — not a guaranteed floor (borrowing is prohibited).",
     },
     {
@@ -180,14 +201,43 @@ export function buildAssumptionRows(params: {
         "All children's extra costs end together after the child-cost horizon (documented simplification).",
     },
     {
-      parameter: "Pay scenario",
-      value: payScenario.name,
-      unit: `growth ${formatPct(payScenario.real_growth)}, shock ${formatPct(payScenario.shock_vol)}`,
+      parameter: "Home",
+      value:
+        h.housing === "rent"
+          ? `Rent ${formatMoney(h.rent)}`
+          : h.housing === "mortgage"
+            ? `Loan ${formatMoney(h.mortgage_payment)} × ${h.mortgage_years} yrs`
+            : "Own home, no loan",
+      unit: "per year (real)",
+      source: isUnmodifiedPreset ? "review" : "user",
+      basis:
+        "Rent keeps up with inflation and continues after retiring. A home-loan payment is fixed in lira, so expected inflation makes it lighter each year.",
+    },
+    {
+      parameter: "Travel",
+      value: h.car === null ? "Not counted" : h.car ? "Runs a car" : "Public transport",
+      unit: "every year",
       source: "review",
       basis:
-        payScenarioId === "flat"
-          ? "Real pay stays constant until retirement with zero random pay shocks."
-          : "Real pay grows 1%/yr (grade/step promotions) with 2% transitory yearly log-normal shocks.",
+        "Car: 128k TL a year for fuel, tax, traffic insurance, inspection, service and tyres (buying the car is left out). No car: TÜİK's public transport spending by family size.",
+    },
+    {
+      parameter: "Pay scenario",
+      value: payScenario.name,
+      unit: payScenario.path
+        ? `${payScenario.path === "public" ? "Aktuğ age curve" : "Law 657 career"}, shock ${formatPct(payScenario.shock_vol)}`
+        : `growth ${formatPct(payScenario.real_growth)}, shock ${formatPct(payScenario.shock_vol)}`,
+      source: payScenario.path ? "published" : "review",
+      basis:
+        payScenarioId === "career"
+          ? "Law 657 teacher grades/steps (9/1 to 1/4, +1 step per 8 yrs) plus Specialist (10 yrs) and Head teacher (20 yrs) titles."
+          : payScenarioId === "civil"
+            ? "Law 657 grades/steps for a clerk (you) and a nurse (partner), without titles or exam promotions."
+          : payScenarioId === "public"
+            ? "Public-sector university graduate age-earnings curve from Aktuğ (2017) & Aktuğ, Kuzubaş & Torul (2021)."
+            : payScenarioId === "flat"
+              ? "Real pay stays constant until retirement with zero random pay shocks."
+              : "Old baseline assumption: 1%/yr steady real growth with 2% transitory shocks.",
     },
     {
       parameter: "Pension accrual rule",
@@ -250,7 +300,7 @@ export function buildAssumptionRows(params: {
       unit: "discounted utility",
       source: "review",
       basis:
-        "Draft objective proposed for advisor approval before running policy search: u(c) = (max(c, floor)^(1−γ) − 1)/(1−γ). Zero consumption is floored; terminal wealth weight is 0 by default.",
+        "Draft objective proposed for advisor approval before running policy search: u(x) = (x^(1−γ) − 1)/(1−γ), with x = max(c, floor) / 1M TL. Zero consumption is floored; terminal wealth weight is 0 by default.",
     });
   }
 

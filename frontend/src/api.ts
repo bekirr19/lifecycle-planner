@@ -38,9 +38,14 @@ export function validateHousehold(h: Household): string | null {
     h.partner_income < 0 ||
     h.wealth < 0 ||
     h.spending_need < 0 ||
-    h.need_per_child < 0
+    h.need_per_child < 0 ||
+    h.rent < 0 ||
+    h.mortgage_payment < 0
   ) {
-    return "Income, savings, and spending need cannot be negative.";
+    return "Income, savings, rent, loan and spending need cannot be negative.";
+  }
+  if (!Number.isInteger(h.mortgage_years) || h.mortgage_years < 0 || h.mortgage_years > 40) {
+    return "Loan years left must be a whole number between 0 and 40.";
   }
   if (!Number.isInteger(h.children) || h.children < 0 || h.children > 8) {
     return "Number of children must be a whole number between 0 and 8.";
@@ -88,13 +93,14 @@ export async function fetchExampleHouseholds(): Promise<ExampleHousehold[]> {
     }
     const raw = (await res.json()) as Record<
       string,
-      { name: string; description: string; household: Household }
+      { name: string; description: string; household: Household; pay_scenario?: ExampleHousehold["pay_scenario"] }
     >;
     const list = Object.entries(raw).map(([key, item]) => ({
       key,
       name: item.name,
       description: item.description,
       household: item.household,
+      pay_scenario: item.pay_scenario,
     }));
     return list.length > 0 ? list : [FALLBACK_EXAMPLE];
   } catch {
