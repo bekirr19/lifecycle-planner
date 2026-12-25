@@ -2,7 +2,7 @@
 
 Bu dosya Bekir ile Ömer'in ortak defteri. Neler konuşuldu, hangi kararlar alındı, kim neyi değiştirdi, hepsi burada. Kodda bir değişiklik yapan herkes, PR'ını açmadan önce en alttaki **Çalışma günlüğü** bölümüne bir kayıt ekler (şablon aşağıda).
 
-Son güncelleme: 24 Aralık 2026 (Bekir, harcama ihtiyacı ve memur/hemşire maaş yolu)
+Son güncelleme: 25 Aralık 2026 (Ömer, sıfırdan Customer Advisor Wizard + Research Workbench Monte Carlo & Top 3)
 
 ---
 
@@ -172,6 +172,17 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 25.12.2026 — Ömer — Customer Advisor Wizard, %100 Allocation ve Research Workbench (Monte Carlo & Top 3)
+- **Ne değişti:**
+    - **Customer Advisor (`frontend/src/advisor/`):** Eski 14 kutuluk sol form tamamen kaldırıldı; 4 adımlı tam ekran kart tabanlı sihirbaz (`AdvisorWizard.tsx`) + sade kişisel plan ekranı (`AdvisorPlanView.tsx`) kuruldu. Adım 3'teki 4 kişilik sorusu arka planda `γ`, `β`, `λ` ve `max_short_share` değerlerine eşleniyor (`wizardProfile.ts`). Sonuç ekranında teknik jargon olmadan bu yılki aylık karar, SVG Donut Halka portföy dağılımı (`%` + TL), yaşa göre **%100 yığılmış Hisse/Tahvil grafiği**, tasarruf oranı (`%`) eğrisi ve emeklilik güvenliği (`X/100`) gösteriliyor.
+    - **Research Workbench (`MonteCarloTab.tsx`, `TopPoliciesTab.tsx`, `ResearchView.tsx`):** Profesör ekranı 4 süreç odaklı sekmeye taşındı: *Monte Carlo Engine* (4 aşamalı süreç şeridi, 25 gerçek patikalı Spaghetti Plot, 3 dağılım histogramı, `Min/p5/Median/p95/Max/Path #` tek patika bütçe denetçisi), *Top 3 & Policy Search* (en iyi 3 kuralın yörünge karşılaştırması — servet, %100 yığılmış dağılım, tasarruf oranı `%`, harcama, açık riski + `flat/ramp/surplus` aile filtresi), *Formulas & Theory* (Denklem 1–7 + Merton/CGM grafiği) ve *Calibration & Sensitivity* (canlı `POST /sensitivity` tablosu + rapor kalibrasyon matrisi).
+    - **Ortak API Kontratı Uyumu (`types.ts`, `api.ts`, `mcFallback.ts`):** `POST /monte-carlo` + zamanla değişen tasarruf alanları (`saving_kind`, `saving_params`, `saving_rate_by_age`) kontratı tanımlandı; backend PR'ı birleşene kadar gerçek `POST /explain` + deterministik önizlemeyle çalışıyor, Bekir'in `/monte-carlo` ucu eklenince otomatik canlı veriye geçiyor.
+    - **Testler & Doğrulama:** `tsc --noEmit`, `22 vitest` (`6` yeni test `wizardProfile.test.ts`), `vite build`, `75 pytest` geçti; canlı tarayıcı kontrolü konsol hatası olmadan tamamlandı.
+- **Neden:** Hocanın 24 Aralık geri bildirimi — son kullanıcı için kişilik/tercih tabanlı Wizard, yüzdesel Allocation dağılımı, zamanla değişen tasarruf desteği ve profesör ekranında Monte Carlo & Top 3 yörünge hakimiyeti.
+- **Dosyalar:** `frontend/src/advisor/*`, `frontend/src/lib/*`, `frontend/src/research/MonteCarloTab.tsx`, `frontend/src/research/TopPoliciesTab.tsx`, `frontend/src/research/ResearchView.tsx`, `frontend/src/WorkspaceApp.tsx`, `frontend/src/api.ts`, `frontend/src/types.ts`, `frontend/src/plotly.d.ts`, `frontend/src/workspace.css`, `frontend/src/components/MathFormula.tsx`, `docs/NOTLAR.md`
+- **PR:** (açılacak)
+- **Açık kalan / dikkat:** Yalnızca `frontend/` ve `docs/NOTLAR.md` değişti (`lifecycle_sim/` ve `api/main.py` dokunulmadı). Bekir'in backend PR'ı (`POST /monte-carlo` + `ramp`/`surplus` tasarruf kuralları) birleştiğinde arayüz ek değişiklik gerektirmeden otomatik canlı veriye geçer.
 
 ### 24.12.2026 — Bekir — Yüksek γ'da puanların eşitlenmesi düzeltildi
 - **Ne değişti:** CRRA faydası artık harcamayı 1M TL'ye bölerek hesaplanıyor (`ScoreConfig.c_ref`), CE hesabı da buna göre çevriliyor. 4 yeni test durumu eklendi.

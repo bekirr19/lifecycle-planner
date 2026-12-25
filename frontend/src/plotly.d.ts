@@ -5,16 +5,23 @@ declare module "plotly.js-basic-dist-min" {
     name?: string;
     x?: (number | string)[];
     y?: number[];
+    width?: number | number[];
     fill?: "none" | "tozeroy" | "tonexty";
     fillcolor?: string;
+    stackgroup?: string;
+    groupnorm?: "" | "fraction" | "percent";
+    opacity?: number;
     line?: {
       color?: string;
       width?: number;
       dash?: "solid" | "dash" | "dot" | "dashdot";
+      shape?: "linear" | "spline" | "hv" | "vh";
     };
     marker?: {
-      color?: string;
+      color?: string | string[];
       opacity?: number;
+      size?: number;
+      line?: { color?: string; width?: number };
     };
     hovertemplate?: string;
     hoverinfo?: string;
@@ -49,6 +56,7 @@ declare module "plotly.js-basic-dist-min" {
     shapes?: Record<string, unknown>[];
     annotations?: Record<string, unknown>[];
     barmode?: "group" | "stack" | "overlay";
+    bargap?: number;
   }
 
   export interface PlotlyConfig {

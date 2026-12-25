@@ -190,22 +190,36 @@ export function StandardFormula({ id }: { id: FormulaId }) {
     case "policy":
       return (
         <FormulaBlock
-          label="Equation 5 · Parametric Policy Rules (Saving, Need Guard, Glide Path, Withdrawal)"
+          label="Equation 5 · Parametric Policy Rules (Constant & Time-Varying Saving, Glide Path)"
           caption={
             <>
-              Working years protect basic spending need N<sub>t</sub> when pay allows. Equity share
-              falls by 1 percentage point each year.
+              Supports constant saving (flat), age-increasing ramp saving, and buffer-stock surplus
+              saving above essential need N<sub>t</sub>. Portfolio weights always sum to 100% (w
+              <sub>t</sub> in stocks, 1 &minus; w<sub>t</sub> in government bonds).
             </>
           }
         >
           <div className="formula-stack">
             <div>
-              Working (<Var>age</Var> &lt; <Var>age</Var>
-              <Sub>ret</Sub>): &nbsp; <Var>C</Var>
-              <Sub>t</Sub> = max((1 &minus; <Var>s</Var>)<Var>Y</Var>
+              Flat / Ramp saving: &nbsp; <Var>C</Var>
+              <Sub>t</Sub> = max((1 &minus; <Var>s</Var>(<Var>t</Var>))<Var>Y</Var>
               <Sub>t</Sub>, &thinsp;min(<Var>N</Var>
               <Sub>t</Sub>, <Var>Y</Var>
-              <Sub>t</Sub>))
+              <Sub>t</Sub>)), &nbsp;&nbsp; <Var>s</Var>
+              <Sub>ramp</Sub>(<Var>t</Var>) = <Var>s</Var>
+              <Sub>0</Sub> + <Frac num={<Var>t</Var>} den={<><Var>T</Var><Sub>work</Sub> &minus; 1</>} />(<Var>s</Var>
+              <Sub>1</Sub> &minus; <Var>s</Var>
+              <Sub>0</Sub>)
+            </div>
+            <div>
+              Surplus (buffer-stock) saving: &nbsp; <Var>S</Var>
+              <Sub>t</Sub> = <Var>&alpha;</Var>
+              <Sub>sur</Sub> &middot; max(0, <Var>Y</Var>
+              <Sub>t</Sub> &minus; <Var>N</Var>
+              <Sub>t</Sub>), &nbsp;&nbsp; <Var>C</Var>
+              <Sub>t</Sub> = <Var>Y</Var>
+              <Sub>t</Sub> &minus; <Var>S</Var>
+              <Sub>t</Sub>
             </div>
             <div>
               Retired (<Var>age</Var> &ge; <Var>age</Var>
@@ -218,7 +232,7 @@ export function StandardFormula({ id }: { id: FormulaId }) {
               <Sub>ret</Sub>)
             </div>
             <div>
-              Risky share (glide path): &nbsp; <Var>w</Var>
+              Allocation: &nbsp; <Var>w</Var>
               <Sub>t</Sub> = clip(
               <Frac
                 num={
@@ -229,7 +243,9 @@ export function StandardFormula({ id }: { id: FormulaId }) {
                 }
                 den="100"
               />
-              , &thinsp;0, &thinsp;1)
+              , &thinsp;0, &thinsp;1), &nbsp;&nbsp; <Var>w</Var>
+              <Sub>bond,t</Sub> = 1 &minus; <Var>w</Var>
+              <Sub>t</Sub>
             </div>
           </div>
         </FormulaBlock>
