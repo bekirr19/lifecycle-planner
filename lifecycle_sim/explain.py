@@ -5,6 +5,11 @@
     pension_steps   the pension calculation in steps
     theory_shares   the stock share in Merton (1969), with and without future pay, next to ours
     sensitivity     how this year's advice moves when one assumption changes
+
+And for the Monte Carlo page:
+    path_ranks      which futures end up worst, at p5, in the middle, at p95 and best
+    sample_paths    real savings paths spread between those ranks
+    monte_carlo_histograms   stock returns, pay shocks and savings at retirement
 """
 from dataclasses import asdict, replace
 
@@ -13,10 +18,10 @@ import numpy as np
 from .career import JOBS, job_pay, teacher_pay
 from .futures import Futures, draw_futures
 from .params import PAY_FLAT, PAY_GROWS, Household, Market, PayScenario
-from .recommend import fresh_seed, recommend
+from .recommend import fresh_seed, recommend, saving_rate_today
 from .rules import Rule
 from .score import DEFAULT_SCORE_CONFIG, ScoreConfig
-from .simulator import expected_pay, past_pay, pension_rate, simulate
+from .simulator import Result, expected_pay, past_pay, pension_rate, saving_rates, simulate
 
 
 def career_table(h: Household, pay: PayScenario) -> list[dict]:
@@ -39,21 +44,112 @@ def teacher_scale(titles: bool = True) -> list[dict]:
     return [asdict(teacher_pay(y, titles)) for y in range(31)]
 
 
+def income_shocks(h: Household, pay: PayScenario, futures: Futures, n_years: int) -> np.ndarray:
+    """What the simulator multiplies expected pay by, exp(s z - s^2 / 2), in the working years
+    from today, shape (paths, working years). Its average is 1."""
+    years = min(n_years, max(0, h.retire_age - h.age))
+    s = pay.shock_vol
+    return np.exp(s * futures.income_z[:, :years] - s ** 2 / 2)
+
+
 def one_future(h: Household, rule: Rule, m: Market, pay: PayScenario, futures: Futures, path: int) -> list[dict]:
     """The budget equation line by line for one of the simulated futures."""
     one = Futures(futures.equity_returns[path:path + 1], futures.income_z[path:path + 1])
     r = simulate(h, rule, m, pay, one)
+    shocks = income_shocks(h, pay, one, len(r.ages))[0]
+    saved = saving_rates(h, r)[0]
     rows = []
     for t, age in enumerate(r.ages):
         w, y, c = r.wealth[0, t], r.income[0, t], r.consumption[0, t]
         e, rs = r.equity_weight[t], one.equity_returns[0, t]
         rows.append({
             "age": int(age), "working": bool(age < h.retire_age), "start": float(w), "income": float(y),
-            "need": float(r.need[t]), "spend": float(c), "invested": float(w + y - c),
-            "stock_share": float(e), "stock_return": float(rs), "bond_return": m.safe_return,
+            "income_shock": float(shocks[t]) if t < len(shocks) else 1.0,
+            "need": float(r.need[t]), "spend": float(c), "saving_rate_used": float(saved[t]),
+            "invested": float(w + y - c),
+            "stock_share": float(e), "bond_share": float(1 - e), "stock_return": float(rs), "bond_return": m.safe_return,
             "portfolio_return": float(e * rs + (1 - e) * m.safe_return), "end": float(r.wealth[0, t + 1]),
+            "shortfall": bool(r.shortfall[0, t]),
         })
     return rows
+
+
+def retirement_index(h: Household, r: Result) -> int:
+    """Column of r.wealth with the savings at retirement (today's savings if already retired)."""
+    return min(len(r.ages), max(0, h.retire_age - h.age))
+
+
+def path_ranks(h: Household, r: Result) -> tuple[np.ndarray, dict[str, int]]:
+    """Futures sorted from worst to best by savings at retirement, and the index of the worst, p5,
+    middle, p95 and best one. p5, median and p95 are the real futures closest to those
+    percentiles. For a family that has already retired, all futures start from the same savings,
+    so they are sorted by savings at the last age instead."""
+    at = retirement_index(h, r)
+    value = r.wealth[:, at if at > 0 else -1]
+    order = np.argsort(value, kind="stable")
+
+    def closest(q: float) -> int:
+        return int(order[np.argmin(np.abs(value[order] - np.percentile(value, q)))])
+
+    return order, {"min_idx": int(order[0]), "p5_idx": closest(5), "median_idx": closest(50),
+                   "p95_idx": closest(95), "max_idx": int(order[-1])}
+
+
+def sample_paths(h: Household, r: Result, n_sample: int) -> dict:
+    """n_sample real savings paths: the p5, median and p95 futures, and others spread evenly
+    between p2 and p98. The worst and best futures are only named, so that one extreme path does
+    not flatten the chart. With very few futures there may be fewer than n_sample paths."""
+    order, marks = path_ranks(h, r)
+    tags = {marks["p5_idx"]: "p5", marks["median_idx"]: "median", marks["p95_idx"]: "p95"}
+    n = len(order)
+    middle = [int(i) for i in order[int(np.ceil(0.02 * (n - 1))):int(np.floor(0.98 * (n - 1))) + 1]
+              if int(i) not in tags]
+    k = min(len(middle), max(0, n_sample - len(tags)))
+    spread = np.linspace(0, len(middle) - 1, k).round().astype(int) if k else []
+    chosen = set(tags) | {middle[j] for j in spread}
+    at = retirement_index(h, r)
+    return {
+        "ages": list(range(h.age, h.age + r.wealth.shape[1])),   # includes the final year-end
+        "retire_age": h.retire_age,
+        "highlights": marks,
+        "paths": [{"path_idx": int(i), "tag": tags.get(int(i), "sample"), "wealth": r.wealth[i].tolist(),
+                   "wealth_at_retirement": float(r.wealth[i, at]),
+                   "shortfall_years": int(r.shortfall[i].sum())} for i in order if int(i) in chosen],
+    }
+
+
+def histogram(values: np.ndarray, percentiles: tuple[int, ...] = (), bins: int = 30) -> dict:
+    """Counts in equal bins with round edges (a step of 1, 2, 2.5 or 5 times a power of ten)."""
+    v = np.asarray(values, dtype=float).ravel()
+    if v.size == 0:
+        raise ValueError("a histogram needs at least one value")
+    lo, hi = float(v.min()), float(v.max())
+    if hi - lo <= 1e-9 * max(1.0, abs(hi)):          # every value is the same: one bin around it
+        half = 0.01 * max(1.0, abs(lo))
+        edges = np.array([lo - half, lo + half])
+    else:
+        raw = (hi - lo) / bins
+        base = 10.0 ** np.floor(np.log10(raw))
+        step = base * next(k for k in (1, 2, 2.5, 5, 10) if k * base >= raw * (1 - 1e-12))
+        first, last = np.floor(lo / step), np.floor(hi / step) + 1
+        edges = np.round(np.arange(first, last + 1) * step, 10)
+    counts, _ = np.histogram(v, bins=edges)
+    out = {"edges": edges.tolist(), "counts": counts.tolist(), "mean": float(v.mean())}
+    return out | {f"p{q}": float(np.percentile(v, q)) for q in percentiles}
+
+
+def monte_carlo_histograms(h: Household, pay: PayScenario, futures: Futures, r: Result) -> dict:
+    """What the random part of the model looks like in the futures that were used."""
+    n_years = len(r.ages)
+    returns = futures.equity_returns[:, :n_years]
+    shocks = income_shocks(h, pay, futures, n_years)
+    if shocks.size == 0:              # already retired: no more pay shocks
+        shocks = np.ones(1)
+    return {
+        "equity_returns": histogram(returns, (5, 50, 95)) | {"std": float(returns.std())},
+        "income_shocks": histogram(shocks) | {"std": float(shocks.std())},
+        "retirement_wealth": histogram(r.wealth[:, retirement_index(h, r)], (5, 50, 95)),
+    }
 
 
 def pension_steps(h: Household, m: Market, pay: PayScenario) -> dict:
@@ -131,7 +227,9 @@ def sensitivity(h: Household, m: Market, pay: PayScenario, seed: int, n_paths: i
         ret = max(0, min(h.retire_age - h.age, fresh.wealth.shape[1] - 1))
         out.append({
             "group": group, "label": label, "change": change,
-            "saving_rate": rec.rule.saving_rate, "glide_start": rec.rule.glide_start,
+            "rule_id": rec.rule.id, "saving_kind": rec.rule.saving_kind,
+            "saving_params": rec.rule.saving_params,
+            "saving_rate": saving_rate_today(h, rec.rule, mk, p), "glide_start": rec.rule.glide_start,
             "stock_share": rec.this_year.equity_weight, "save": rec.this_year.save,
             "wealth_at_retirement": float(np.median(fresh.wealth[:, ret])),
             "share_short": float(fresh.shortfall.any(axis=1).mean()),

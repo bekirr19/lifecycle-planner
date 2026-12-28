@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from api.main import app
 from lifecycle_sim import PAY_FLAT, PAY_GROWS, TEACHER_FAMILY, Household, Market, Rule, draw_futures
 from lifecycle_sim.recommend import (
-    SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, fresh_seed, recommend, this_year_plan,
+    SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, fresh_seed, recommend, search_rules, this_year_plan,
 )
 from lifecycle_sim.score import grid_search
 
@@ -35,11 +35,11 @@ def test_grid_search_tries_each_glide_start():
 def test_recommendation_is_best_score_among_rules_that_rarely_fall_short():
     fut = draw_futures(7, 300, 80, M)
     rec = recommend(TEACHER_FAMILY, M, PAY_GROWS, fut)
-    assert rec.search.n_evaluated == len(SEARCH_SAVING_RATES) * len(SEARCH_GLIDE_STARTS)
+    assert rec.search.n_evaluated == len(search_rules()) == 80
     feasible = [c for c in rec.search.candidates if c.share_paths_short <= 0.05]
     assert rec.constraint_met and rec.n_feasible == len(feasible)
     best = max(feasible, key=lambda c: c.score)
-    assert (rec.rule.saving_rate, rec.rule.glide_start) == (best.rule.saving_rate, best.rule.glide_start)
+    assert rec.rule.id == best.rule.id
     assert rec.rule.equity_share is None        # risk always falls as retirement nears
     assert rec.rule.withdrawal_rate == 0.04     # decision 12
 
@@ -49,8 +49,7 @@ def test_when_no_rule_qualifies_the_least_short_one_is_chosen():
     rec = recommend(TEACHER_FAMILY, M, PAY_GROWS, fut, max_short_share=-1.0)
     assert not rec.constraint_met and rec.n_feasible == 0
     least = min(c.share_paths_short for c in rec.search.candidates)
-    chosen = next(c for c in rec.search.candidates
-                  if (c.rule.saving_rate, c.rule.glide_start) == (rec.rule.saving_rate, rec.rule.glide_start))
+    chosen = next(c for c in rec.search.candidates if c.rule.id == rec.rule.id)
     assert chosen.share_paths_short == least
 
 
@@ -119,9 +118,12 @@ def test_recommend_returns_all_grid_candidates_trace_and_supports_overrides():
     assert res.status_code == 200
     data = res.json()
     candidates = data["search"]["candidates"]
-    assert len(candidates) == len(SEARCH_SAVING_RATES) * len(SEARCH_GLIDE_STARTS)
+    assert len(candidates) == len({c["id"] for c in candidates}) == 80
+    flat = [c for c in candidates if c["saving_kind"] == "flat"]
+    assert len(flat) == len(SEARCH_SAVING_RATES) * len(SEARCH_GLIDE_STARTS)
     selected = [c for c in candidates if c["selected"]]
     assert len(selected) == 1
+    assert selected[0]["id"] == data["rule"]["id"]
     assert selected[0]["saving_rate"] == data["rule"]["saving_rate"]
     assert selected[0]["glide_start"] == data["rule"]["glide_start"]
     assert data["score_config"]["beta"] == 0.99

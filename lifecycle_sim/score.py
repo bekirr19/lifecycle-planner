@@ -139,6 +139,67 @@ class GridSearchResult:
     runtime_seconds: float
 
 
+def evaluate_rules(
+    household: Household,
+    market: Market,
+    pay: PayScenario,
+    futures: Futures,
+    rules: Iterable[Rule],
+    cfg: ScoreConfig = DEFAULT_SCORE_CONFIG,
+) -> GridSearchResult:
+    """Score every rule on the exact same Futures (common random numbers), best score first."""
+    t0 = time.perf_counter()
+    candidates: list[GridCandidate] = []
+    for rule in rules:
+        res = simulate(household, rule, market, pay, futures)
+        summary = score_result(res, cfg)
+        short = float(res.shortfall.any(axis=1).mean())
+        candidates.append(
+            GridCandidate(rule=rule, score=summary.mean, ci_low=summary.ci_low, ci_high=summary.ci_high,
+                          certainty_equivalent=summary.certainty_equivalent, share_paths_short=short)
+        )
+    if not candidates:
+        raise ValueError("At least one rule is needed")
+
+    candidates.sort(key=lambda c: c.score, reverse=True)
+    return GridSearchResult(
+        best=candidates[0],
+        candidates=tuple(candidates),
+        n_evaluated=len(candidates),
+        runtime_seconds=time.perf_counter() - t0,
+    )
+
+
+def grid_rules(
+    saving_rates: Iterable[float],
+    equity_shares: Iterable[Optional[float]],
+    withdrawal_rates: Iterable[float],
+    glide_starts: Iterable[int] = (100,),
+) -> list[Rule]:
+    """Every combination of the given values, as flat saving rules."""
+    s_list = list(saving_rates)
+    e_list: list[tuple[Optional[float], int]] = []
+    for e in equity_shares:
+        if e is None:
+            e_list.extend((None, int(g)) for g in glide_starts)
+        else:
+            e_list.append((e, 100))
+    w_list = list(withdrawal_rates)
+    if not s_list or not e_list or not w_list:
+        raise ValueError("Each grid axis must contain at least one value")
+
+    rules = []
+    for s, (e, g), wr in product(s_list, e_list, w_list):
+        if e is None:
+            glide = "glide" if g == 100 else f"glide{g}"
+            label = f"s={s:.0%}, e={glide}, wr={wr:.1%}"
+        else:
+            label = f"s={s:.0%}, e={e:.0%}, wr={wr:.1%}"
+        rules.append(Rule(name=label, saving_rate=float(s), equity_share=e, withdrawal_rate=float(wr),
+                          glide_start=g))
+    return rules
+
+
 def grid_search(
     household: Household,
     market: Market,
@@ -156,40 +217,5 @@ def grid_search(
     glide_starts (stock share = (glide_start - age)%).
     Every candidate is evaluated on the exact same Futures (common random numbers).
     """
-    t0 = time.perf_counter()
-    s_list = list(saving_rates)
-    e_list: list[tuple[Optional[float], int]] = []
-    for e in equity_shares:
-        if e is None:
-            e_list.extend((None, int(g)) for g in glide_starts)
-        else:
-            e_list.append((e, 100))
-    w_list = list(withdrawal_rates)
-    if not s_list or not e_list or not w_list:
-        raise ValueError("Each grid axis must contain at least one value")
-
-    candidates: list[GridCandidate] = []
-    for s, (e, g), wr in product(s_list, e_list, w_list):
-        if e is None:
-            glide = "glide" if g == 100 else f"glide{g}"
-            label = f"s={s:.0%}, e={glide}, wr={wr:.1%}"
-        else:
-            label = f"s={s:.0%}, e={e:.0%}, wr={wr:.1%}"
-        rule = Rule(name=label, saving_rate=float(s), equity_share=e, withdrawal_rate=float(wr),
-                    glide_start=g)
-        res = simulate(household, rule, market, pay, futures)
-        summary = score_result(res, cfg)
-        short = float(res.shortfall.any(axis=1).mean())
-        candidates.append(
-            GridCandidate(rule=rule, score=summary.mean, ci_low=summary.ci_low, ci_high=summary.ci_high,
-                          certainty_equivalent=summary.certainty_equivalent, share_paths_short=short)
-        )
-
-    candidates.sort(key=lambda c: c.score, reverse=True)
-    elapsed = time.perf_counter() - t0
-    return GridSearchResult(
-        best=candidates[0],
-        candidates=tuple(candidates),
-        n_evaluated=len(candidates),
-        runtime_seconds=elapsed,
-    )
+    rules = grid_rules(saving_rates, equity_shares, withdrawal_rates, glide_starts)
+    return evaluate_rules(household, market, pay, futures, rules, cfg)
