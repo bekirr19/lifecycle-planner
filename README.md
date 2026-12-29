@@ -10,7 +10,7 @@ All amounts are in **thousands of TL per year, in November 2026 money (real term
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                  # 14 tests (simulator + API)
+python -m pytest -q                  # all backend tests
 python run_demo.py                   # comparison table in the terminal
 uvicorn api.main:app --reload        # start the API and the interface
 ```
@@ -19,7 +19,8 @@ Once the API is running:
 - **Interface:** http://127.0.0.1:8000. The page sends every change to the Python simulator and draws what comes back.
 - **API documentation (OpenAPI):** http://127.0.0.1:8000/docs
 - **Example households:** `GET /households`
-- **This year's plan:** `POST /recommend` takes the household, pay scenario, seed and number of paths. It tries 35 glide-path rules (save 0–30% of pay, stock share (80…120 − age)%, withdraw 4% after retiring) on the same futures, keeps those that fall below need in at most 5% of futures, picks the highest CRRA score, and re-tests it and the three baselines on fresh futures. It returns this year's saving, spending, stock-fund and bond amounts, the retirement savings range and the comparison. The classic interface (`/#/classic`) shows it as the "Your plan for this year" card.
+- **This year's plan:** `POST /recommend` takes the household, pay scenario, seed and number of paths. It tries 80 rules on the same futures: three saving families (35 flat, 25 rising with age, 20 saving a share of pay minus need), each with stock share (80…120 − age)% and 4% withdrawal after retiring. It keeps those that fall below need in at most 5% of futures, picks the highest CRRA score, and re-tests it and the three baselines on fresh futures. It returns this year's saving, spending, stock-fund and bond amounts, the retirement savings range and the comparison. The classic interface (`/#/classic`) shows it as the "Your plan for this year" card.
+- **Monte Carlo details:** `POST /monte-carlo` takes the same input plus `path` and `n_sample_paths`. It returns the best three rules with their full paths, real sample paths, histograms of the random draws and one future year by year. It shares the cached search with `/recommend`.
 - **Endpoint:** `POST /simulate` takes the household, your own rule, the pay scenario (`grow`/`flat`), the seed and the number of paths. It returns percentile bands, median spending, need, shortfall share by age and summary measures for all four rules.
 
 ## Files
@@ -31,7 +32,10 @@ Once the API is running:
 | `lifecycle_sim/futures.py` | Random futures from a fixed seed, plus fixed futures for hand-checked examples |
 | `lifecycle_sim/simulator.py` | The budget equation run year by year, and the summary measures |
 | `tests/test_simulator.py` | Hand-checked examples and the rules that must always hold |
-| `api/main.py` | FastAPI service: `POST /simulate`, `POST /recommend`, `GET /health`, and the interface at `/` |
+| `api/main.py` | FastAPI service: `POST /simulate`, `POST /recommend`, `POST /explain`, `POST /monte-carlo`, `POST /sensitivity`, `GET /evidence`, `GET /health`, and the interface at `/` |
+| `lifecycle_sim/explain.py` | Details for the Research page: pay path, pension steps, theory, sample paths, histograms |
+| `docs/ASSUMPTIONS_AND_CALIBRATION.md` | Report section: every assumption, its source and its limits |
+| `docs/DEGISIKLIKLER.md` | What changed step by step, in Turkish |
 | `lifecycle_sim/recommend.py` | Rule search for this household and this year's plan (model decisions 5 and 6) |
 | `web/index.html` | Interface. Gets all of its calculations from the API (the React version will be built from this) |
 | `tests/test_api.py` | API tests: response shape, repeatability, bad inputs, interface served |
@@ -102,7 +106,7 @@ Pay is worked out in `lifecycle_sim/career.py` with July 2026 coefficients; cler
 - Both children's costs end at the same time.
 - There is no minimum pension.
 - The government bond return is fixed and carries no inflation risk.
-- There is no score function or rule search yet; those are in the final scope.
+- The rule search covers 80 simple rules, so the result is the best of those, not the best possible plan.
 
 ## AI assistance
 

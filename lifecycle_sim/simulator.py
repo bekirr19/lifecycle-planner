@@ -17,7 +17,7 @@ from .futures import Futures
 from .params import (
     CAR_COST, CHILD_WEIGHT, COUPLE_WEIGHT, TRANSIT_SHARE, Household, Market, PayScenario, basic_need, loan_weight,
 )
-from .rules import Rule
+from .rules import Rule, career_share
 
 
 @dataclass
@@ -114,9 +114,7 @@ def simulate(h: Household, rule: Rule, m: Market, pay: PayScenario, futures: Fut
             y = expected_pay(h, pay, t) * np.exp(sv * futures.income_z[:, t] - sv ** 2 / 2)
             pay_sum = pay_sum + y
             pay_count += 1
-            c = (1 - rule.saving_rate) * y
-            if rule.protect_need:   # save less in years when saving would cut spending below need
-                c = np.maximum(c, np.minimum(need[t], y))
+            c = rule.working_spending(y, need[t], career_share(age, h.service_start_age, h.retire_age))
         else:
             if pension is None:   # fixed at retirement from the career-average pay
                 pension = rate * pay_sum / max(1, pay_count)
@@ -134,6 +132,12 @@ def simulate(h: Household, rule: Rule, m: Market, pay: PayScenario, futures: Fut
     shortfall = consumption < need - 1e-9
     ages = np.arange(h.age, h.age + n_years)
     return Result(ages, wealth, income, consumption, weights, need, shortfall)
+
+
+def saving_rates(h: Household, r: Result) -> np.ndarray:
+    """Share of pay really saved in each path and year, shape (paths, years). Zero after retiring."""
+    working = (r.ages < h.retire_age) & (r.income > 0)
+    return np.where(working, (r.income - r.consumption) / np.where(working, r.income, 1.0), 0.0)
 
 
 def summarize(h: Household, r: Result) -> dict:

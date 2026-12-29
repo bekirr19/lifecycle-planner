@@ -12,7 +12,9 @@ from .career import (
     BONUS_STEP_YEARS, HEAD_AFTER, INCOME_TAX, PAY_COEF, SOCIAL_SECURITY, SPECIALIST_AFTER, STAMP_TAX,
 )
 from .params import AVERAGE_RENT, BASIC_SHARE, CAR_COST, EXPECTED_INFLATION, PAY_CAREER, PAY_GROWS, Market
-from .recommend import MAX_SHORT_SHARE, SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES
+from .recommend import (
+    MAX_SHORT_SHARE, SEARCH_GLIDE_STARTS, SEARCH_RAMPS, SEARCH_SAVING_RATES, SEARCH_SURPLUS_SHARES,
+)
 from .rules import BASELINES
 from .score import DEFAULT_SCORE_CONFIG
 
@@ -21,6 +23,10 @@ SOURCES = {
                "url": "https://doi.org/10.2307/1926560"},
     "cgm": {"label": "Cocco, Gomes & Maenhout (2005), Consumption and Portfolio Choice over the Life Cycle, Review of Financial Studies 18(2), 491–533",
             "url": "https://ideas.repec.org/a/oup/rfinst/v18y2005i2p491-533.html"},
+    "carroll": {"label": "Carroll (1997), Buffer-Stock Saving and the Life Cycle/Permanent Income Hypothesis, Quarterly Journal of Economics 112(1), 1–55",
+                "url": "https://ideas.repec.org/a/oup/qjecon/v112y1997i1p1-55..html"},
+    "deaton": {"label": "Deaton (1991), Saving and Liquidity Constraints, Econometrica 59(5), 1221–1248",
+               "url": "https://ideas.repec.org/a/ecm/emetrp/v59y1991i5p1221-48.html"},
     "law657": {"label": "Law 657 on Civil Servants, articles 36 and 43 (starting grade, indicator table)",
                "url": "https://csgb.gov.tr/Media/xmcphftj/657-sayılı-devlet-memurları-kanunu.pdf"},
     "steps": {"label": "Law 657, articles 64 and 68 explained: one step a year, grade every 3 years, extra step per 8 clean years",
@@ -147,8 +153,14 @@ PARAMETERS = [
        "Much cheaper than running a car.", ["tuik_shares", "cpi_basket"]),
     _p("Family", "Years children cost extra", f"{_M.child_years} years from today", "assumption",
        "One length for all children, to keep the model simple.", "Longer means less saving in the early years."),
-    _p("Decision rule", "Saving rates tried", f"{_pct(min(SEARCH_SAVING_RATES))} to {_pct(max(SEARCH_SAVING_RATES))} of pay, in 5-point steps",
-       "assumption", "A small list that anyone can check.", "The search picks one of these for the family."),
+    _p("Decision rule", "Constant saving rates tried", f"{_pct(min(SEARCH_SAVING_RATES))} to {_pct(max(SEARCH_SAVING_RATES))} of pay, in 5-point steps",
+       "assumption", "A small list that anyone can check.", "Keeps the first version's 35 rules in the comparison."),
+    _p("Decision rule", "Saving that rises with age", ", ".join(f"{_pct(a)} to {_pct(b)}" for a, b in SEARCH_RAMPS) + " of pay",
+       "assumption", "Rises in a straight line from the first to the last working year. That saving is low early and higher later in working life is a life-cycle idea; the line and the numbers are ours.",
+       "Less saving early in the career, more later. The rate depends on age, so remaking the plan next year continues the same line."),
+    _p("Decision rule", "Saving from what is left", ", ".join(_pct(a) for a in SEARCH_SURPLUS_SHARES) + " of pay minus need",
+       "assumption", "Inspired by buffer-stock saving, but simpler: in Carroll and Deaton, spending depends on savings too; here saving depends only on this year's pay and need.",
+       "Saves less while children or a loan raise the need, and more once they end.", ["carroll", "deaton"]),
     _p("Decision rule", "Stock share falls with age", f"({min(SEARCH_GLIDE_STARTS)} to {max(SEARCH_GLIDE_STARTS)} − age)%", "assumption",
        "The direction (less risk with age) follows Cocco, Gomes & Maenhout. The straight line and its limits are ours, close to the '100 minus age' rule of thumb.",
        "A higher start number means more stocks at every age.", ["cgm"]),

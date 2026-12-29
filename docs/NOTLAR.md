@@ -2,7 +2,7 @@
 
 Bu dosya Bekir ile Ömer'in ortak defteri. Neler konuşuldu, hangi kararlar alındı, kim neyi değiştirdi, hepsi burada. Kodda bir değişiklik yapan herkes, PR'ını açmadan önce en alttaki **Çalışma günlüğü** bölümüne bir kayıt ekler (şablon aşağıda).
 
-Son güncelleme: 24 Aralık 2026 (Bekir, harcama ihtiyacı ve memur/hemşire maaş yolu)
+Son güncelleme: 30 Aralık 2026 (Bekir, son kontrol). Değişikliklerin adım adım anlatımı: [DEGISIKLIKLER.md](DEGISIKLIKLER.md)
 
 ---
 
@@ -42,7 +42,7 @@ Tür: **Kullanıcı** (kişi girer), **Yayımlanmış** (resmi/akademik kaynak),
 | 2 | Riskli varlık | BIST 100 fonu, reel ortalama %4, oynaklık %24 | Oynaklık: Taşkıran (2026), aylık s.s. %6,84 × √12. %4 ortalama varsayım | Yayımlanmış + Varsayım | Kodda (ilk sürümden beri) |
 | 3 | Yaşa göre risk | Hisse payı = (100 − yaş)% | Bogle "yaşın kadar tahvil"; Vanguard hedef tarihli fonlar benzer yol | Yayımlanmış | Kodda (ilk sürümden beri) |
 | 4 | Kural karşılaştırmasında tasarruf oranı | Tüm kurallarda aynı (%10) | Guide: "common random draws". Yalnız hisse payının etkisi görülsün | Varsayım (yöntem) | ✅ Uygulandı (PR #9) |
-| 5 | Öneri kartındaki tasarruf oranı | Haneye göre küçük ızgara aramasıyla seçilir: %0–30 tasarruf × (80…120 − yaş)% hisse, açık ihtimali ≤ %5 olanlar arasında en yüksek CRRA | Şartname: "bounded policy search" | Yayımlanmış (şartname) + Varsayım (%5 sınırı) | ✅ Uygulandı (Adım 13) |
+| 5 | Öneri kartındaki tasarruf oranı | Haneye göre küçük ızgara aramasıyla seçilir: 80 kural (35 sabit, 25 yaşla artan, 20 ihtiyaçtan artanın payı) × (80…120 − yaş)% hisse, açık ihtimali ≤ %5 olanlar arasında en yüksek CRRA | Şartname: "bounded policy search" | Yayımlanmış (şartname) + Varsayım (%5 sınırı) | ✅ Uygulandı (Adım 13, 28 Aralık'ta 80 kurala çıktı) |
 | 6 | "Bu yıl ne yapmalısın" çıktısı | Bu yılki tasarruf (TL), riskli/risksiz dağılım (TL), emeklilikte beklenen birikim bandı | Guide: kural bugünkü yaş/gelir/servetle karar verir | Yayımlanmış (guide) | ✅ Uygulandı (Adım 13) |
 | 7 | Emeklilik geliri | min(%90, %2 × hizmet yılı) × %70 × kariyer ortalama maaşı | 5510 sayılı Kanun. **%70 bizim varsayımımız** (maaşın emekliliğe sayılan kısmı) | Yayımlanmış + Varsayım | Kodda (ilk sürümden beri) |
 | 8 | Emeklilik yaşı | Kullanıcı girer, örnekte 65 | SGK kuralları kontrol edilecek | Kullanıcı | Kodda (ilk sürümden beri) |
@@ -172,6 +172,26 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 30.12.2026 — Bekir — Son kontrol ve raporda yeni bir sınır
+- **Ne değişti:** Yalnız belge. Raporun sınırlar bölümüne "çalışırken birikimden harcanmıyor" maddesi eklendi.
+- **Neden:** PR #21 + #22 birlikte son kez denendi. Maaşı ihtiyacının altında olan ama birikimi olan ailede model birikimi kullanmıyor ve her yılı açık sayıyor.
+- **Dosyalar:** `docs/ASSUMPTIONS_AND_CALIBRATION.md`, `docs/DEGISIKLIKLER.md`, `docs/NOTLAR.md`
+- **PR:** #22
+- **Açık kalan / dikkat:** Modelin böyle bir ailede birikimi kullanıp kullanmayacağı ekip kararı.
+
+### 28.12.2026 — Bekir — Zamanla değişen tasarruf, 80 kurallı arama ve `/monte-carlo`
+- **Ne değişti:** `Rule`'a iki yeni tasarruf ailesi eklendi: `ramp` (oran işe başlama yaşından emekliliğe düz çizgiyle artar) ve `surplus` (maaştan ihtiyaç düşülür, kalanın payı biriktirilir). Arama 35 yerine 80 kural deniyor. `/recommend` planın 4.1 kontratındaki alanları, yeni `POST /monte-carlo` 4.2 kontratını dönüyor. Rapor için `docs/ASSUMPTIONS_AND_CALIBRATION.md` yazıldı.
+- **Neden:** Hocanın 24 Aralık geri bildirimi (zamanla değişen tasarruf, ilk 3 kural, gerçek Monte Carlo yolları, raporda varsayımlar).
+- **Sonuç:** Öğretmen: %10 sabit → %0→%15 rampa; bu yıl 104k → 46k TL, hisse %45 aynı, 65'te medyan 5,7M → 5,4M, açık ihtimali %1,3 aynı. İki memur: %5 sabit → %0→%15 rampa; bu yıl 89k → 45k TL, hisse %90 aynı, 65'te medyan 5,3M → 8,4M, açık %0. 35 sabit kuralın puanları bire bir aynı kaldı. 106 backend testi geçiyor.
+- **Dosyalar:** `lifecycle_sim/rules.py`, `simulator.py`, `score.py`, `recommend.py`, `explain.py`, `evidence.py`, `api/main.py`, `tests/test_saving_and_monte_carlo.py`, `tests/test_recommend.py`, `docs/`, `README.md`
+- **PR:** #22
+- **Karar (Bekir, 28 Aralık):** Rampa plandaki gibi bugünkü yaştan değil, **işe başlama yaşından** başlıyor. Bugünden başlayınca öneri her yıl yeniden sorulduğunda oran başa dönüyordu. Ayrıntı: `DEGISIKLIKLER.md`, "Rampa nereden başlıyor".
+- **Ömer için (PR #21 ile birlikte denendi, canlı `/monte-carlo` verisi ekrana geliyor):**
+    - Rampada `saving_params.start` **kariyerin ilk yılındaki** oran, bugünkü değil. Bu yılın oranı `saving_rate` (öğretmende 0,044). `wizardProfile.ts` içindeki "Start by saving {start}% of pay today" cümlesi bu yüzden "%0" yazar; `saving_rate` kullanılmalı.
+    - `MathFormula.tsx` Denklem 5 ve `mcFallback.ts` rampası hâlâ bugünden başlayan formülü kullanıyor. Yenisi: `s0 + (yaş − işe başlama) / (emeklilik − 1 − işe başlama) × (s1 − s0)`.
+    - `frontend/vite.config.ts` içine `/monte-carlo` proxy satırı gerekiyor. Yoksa `npm run dev` ile 404 gelir ve ekran sessizce önizlemeye döner.
+    - `/monte-carlo` içindeki `feasible` arama geleceklerine, `bands` taze geleceklere ait. Bu yüzden `feasible: true` bir kuralın `share_paths_short` değeri %5'i biraz geçebilir.
 
 ### 24.12.2026 — Bekir — Yüksek γ'da puanların eşitlenmesi düzeltildi
 - **Ne değişti:** CRRA faydası artık harcamayı 1M TL'ye bölerek hesaplanıyor (`ScoreConfig.c_ref`), CE hesabı da buna göre çevriliyor. 4 yeni test durumu eklendi.

@@ -18,18 +18,21 @@ from pydantic import BaseModel, Field, model_validator
 
 from lifecycle_sim import (
     BASELINES, EXAMPLE_HOUSEHOLDS, EXAMPLE_PAY_SCENARIO, PAY_SCENARIOS,
-    Household, Market, PayScenario, Rule, draw_futures, fixed_futures, need_parts, simulate, summarize,
+    Household, Market, PayScenario, Result, Rule, draw_futures, fixed_futures, need_parts, saving_rates, simulate,
+    summarize,
 )
 from lifecycle_sim.career import JOBS, job_pay, public_index
 from lifecycle_sim.evidence import OECD_TEACHER_PAY, PARAMETERS, SOURCES
 from lifecycle_sim.explain import (
-    career_table, one_future, pension_steps, sensitivity, teacher_scale, theory_shares,
+    career_table, monte_carlo_histograms, one_future, pension_steps, sample_paths, sensitivity,
+    teacher_scale, theory_shares,
 )
 from lifecycle_sim.params import AVERAGE_RENT, CHILD_NEED, COUPLE_NEED
 from lifecycle_sim.recommend import (
-    MAX_SHORT_SHARE, SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, fresh_seed, recommend,
+    MAX_SHORT_SHARE, SAVING_FAMILIES, SEARCH_GLIDE_STARTS, SEARCH_SAVING_RATES, Recommendation, fresh_seed,
+    is_feasible, recommend, rule_title, saving_rate_today,
 )
-from lifecycle_sim.score import DEFAULT_SCORE_CONFIG, ScoreConfig, score_result
+from lifecycle_sim.score import DEFAULT_SCORE_CONFIG, GridCandidate, ScoreConfig, score_result
 
 MAX_YEARS = 95
 MARKET = Market()
@@ -41,7 +44,7 @@ PayScenarioKey = Literal["career", "civil", "public", "grow", "flat"]
 
 app = FastAPI(
     title="Lifecycle simulator",
-    version="0.3.0",
+    version="0.4.0",
     description="Compares saving rules for a household on the same simulated futures.",
 )
 # Lets a React dev server on another port call the API.
@@ -161,7 +164,10 @@ def futures_for(
 
 
 def _bands(h: Household, rule: Rule, m: Market, pay: PayScenario, fut, cfg: ScoreConfig) -> dict:
-    r = simulate(h, rule, m, pay, fut)
+    return _bands_of(h, rule, simulate(h, rule, m, pay, fut), cfg)
+
+
+def _bands_of(h: Household, rule: Rule, r: Result, cfg: ScoreConfig) -> dict:
     s = summarize(h, r)
     sc = score_result(r, cfg)
     q = np.percentile(r.wealth, [5, 25, 50, 75, 95], axis=0)
@@ -176,6 +182,7 @@ def _bands(h: Household, rule: Rule, m: Market, pay: PayScenario, fut, cfg: Scor
         "income_p50": inc_q[1].tolist(),
         "income_p95": inc_q[2].tolist(),
         "consumption_median": np.median(r.consumption, axis=0).tolist(),
+        "saving_rate_by_age": np.median(saving_rates(h, r), axis=0).tolist(),   # 0 after retiring
         "equity_weight": r.equity_weight.tolist(),
         "need": r.need.tolist(),
         "share_short_by_age": r.shortfall.mean(axis=0).tolist(),
@@ -268,6 +275,35 @@ class RecommendIn(BaseModel):
 
 
 @lru_cache(maxsize=64)
+def _search_cached(
+    h: Household,
+    market: Market,
+    pay: PayScenario,
+    score_cfg: ScoreConfig,
+    max_short_share: float,
+    seed: int,
+    n_paths: int,
+) -> Recommendation:
+    """The 80-rule search. /recommend, /explain and /monte-carlo share it, so it runs once per family."""
+    fut = futures_for(seed, n_paths, market.equity_mean, market.equity_vol)
+    return recommend(h, market, pay, fut, cfg=score_cfg, max_short_share=max_short_share)
+
+
+def _candidate_row(c: GridCandidate, h: Household, market: Market, pay: PayScenario) -> dict:
+    """What identifies a tested rule, and how it did on the search futures."""
+    return {
+        "id": c.rule.id,
+        "name": c.rule.name,
+        "saving_kind": c.rule.saving_kind,
+        "saving_params": c.rule.saving_params,
+        "saving_rate": saving_rate_today(h, c.rule, market, pay),
+        "glide_start": c.rule.glide_start,
+        "certainty_equivalent": c.certainty_equivalent,
+        "share_paths_short": c.share_paths_short,
+    }
+
+
+@lru_cache(maxsize=64)
 def _recommend_cached(
     h: Household,
     market: Market,
@@ -277,8 +313,7 @@ def _recommend_cached(
     seed: int,
     n_paths: int,
 ) -> dict:
-    search_fut = futures_for(seed, n_paths, market.equity_mean, market.equity_vol)
-    rec = recommend(h, market, pay, search_fut, cfg=score_cfg, max_short_share=max_short_share)
+    rec = _search_cached(h, market, pay, score_cfg, max_short_share, seed, n_paths)
     fseed = fresh_seed(seed)
     fresh = futures_for(fseed, n_paths, market.equity_mean, market.equity_vol)
     rule = rec.rule
@@ -289,29 +324,22 @@ def _recommend_cached(
 
     ret_idx = min(len(best["ages"]) - 1, max(0, h.retire_age - h.age))
     plan = asdict(rec.this_year) | {"need_parts": need_parts(h, market, 0)}
-    sorted_by_score = sorted(rec.search.candidates, key=lambda c: c.score, reverse=True)
-    top = sorted_by_score[:5]
     all_candidates = [
-        {
-            "name": c.rule.name,
-            "saving_rate": c.rule.saving_rate,
-            "glide_start": c.rule.glide_start,
+        _candidate_row(c, h, market, pay) | {
             "score": c.score,
-            "certainty_equivalent": c.certainty_equivalent,
-            "share_paths_short": c.share_paths_short,
-            "feasible": c.share_paths_short <= max_short_share + 1e-12,
-            "selected": (
-                c.rule.saving_rate == rule.saving_rate and c.rule.glide_start == rule.glide_start
-            ),
+            "feasible": is_feasible(c, max_short_share),
+            "selected": c.rule.id == rule.id,
         }
-        for c in rec.search.candidates
+        for c in rec.search.candidates   # best score first
     ]
     return {
         "market": asdict(market),
         "pay_scenario": asdict(pay),
         "score_config": asdict(score_cfg),
         "rule": {
-            "name": rule.name, "saving_rate": rule.saving_rate, "glide_start": rule.glide_start,
+            "id": rule.id, "name": rule.name,
+            "saving_kind": rule.saving_kind, "saving_params": rule.saving_params,
+            "saving_rate": saving_rate_today(h, rule, market, pay), "glide_start": rule.glide_start,
             "withdrawal_rate": rule.withdrawal_rate,
             "equity_at_retirement": rule.equity_weight(h.retire_age),
         },
@@ -333,13 +361,12 @@ def _recommend_cached(
             "n_feasible": rec.n_feasible,
             "constraint_met": rec.constraint_met,
             "max_short_share": max_short_share,
-            "saving_rates": list(SEARCH_SAVING_RATES),
+            "saving_families": list(SAVING_FAMILIES),
+            "saving_rates": list(SEARCH_SAVING_RATES),   # flat family
             "glide_starts": list(SEARCH_GLIDE_STARTS),
             "search_seed": seed, "fresh_seed": fseed, "n_paths": n_paths,
             "runtime_seconds": rec.search.runtime_seconds,
-            "top": [{"name": c.rule.name, "saving_rate": c.rule.saving_rate,
-                     "glide_start": c.rule.glide_start, "certainty_equivalent": c.certainty_equivalent,
-                     "share_paths_short": c.share_paths_short} for c in top],
+            "top": [_candidate_row(c, h, market, pay) for c in rec.search.candidates[:5]],
             "candidates": all_candidates,
         },
     }
@@ -347,7 +374,7 @@ def _recommend_cached(
 
 @app.post("/recommend")
 def recommend_this_year(req: RecommendIn) -> dict:
-    """Search a small grid of glide-path rules for this household, re-test the best one on
+    """Search 80 rules (three saving families x five stock paths) for this household, re-test the best one on
     fresh futures, and return this year's plan (save, spend, stocks, bonds) plus audit details."""
     h = Household(**req.household.model_dump())
     market, pay, score_cfg = _resolve_params(req.pay_scenario, req.overrides)
@@ -370,25 +397,85 @@ def explain(req: ExplainIn) -> dict:
         raise HTTPException(status_code=422, detail="path must be below n_paths")
     h = Household(**req.household.model_dump())
     market, pay, score_cfg = _resolve_params(req.pay_scenario, req.overrides)
-    fut = futures_for(req.seed, req.n_paths, market.equity_mean, market.equity_vol)
-    rec = recommend(h, market, pay, fut, cfg=score_cfg, max_short_share=req.max_short_share)
+    rec = _search_cached(h, market, pay, score_cfg, req.max_short_share, req.seed, req.n_paths)
     fresh = futures_for(fresh_seed(req.seed), req.n_paths, market.equity_mean, market.equity_vol)
     return {
         "career": career_table(h, pay),
         "pension": pension_steps(h, market, pay),
         "theory": theory_shares(h, rec.rule, market, pay, fresh, score_cfg.gamma),
         "candidates": [
-            {
-                "saving_rate": c.rule.saving_rate,
-                "glide_start": c.rule.glide_start,
-                "certainty_equivalent": c.certainty_equivalent,
-                "share_paths_short": c.share_paths_short,
-                "chosen": (c.rule.saving_rate, c.rule.glide_start)
-                == (rec.rule.saving_rate, rec.rule.glide_start),
-            }
+            _candidate_row(c, h, market, pay) | {"chosen": c.rule.id == rec.rule.id}
             for c in rec.search.candidates
         ],
         "future": {"path": req.path, "rows": one_future(h, rec.rule, market, pay, fresh, req.path)},
+    }
+
+
+class MonteCarloIn(RecommendIn):
+    path: Optional[int] = Field(None, ge=0, description="Which future to show year by year; null: the median one")
+    n_sample_paths: int = Field(25, ge=5, le=60, description="Real savings paths to return for the chart")
+
+
+@lru_cache(maxsize=32)
+def _monte_carlo_cached(
+    h: Household,
+    market: Market,
+    pay: PayScenario,
+    score_cfg: ScoreConfig,
+    max_short_share: float,
+    seed: int,
+    n_paths: int,
+    n_sample_paths: int,
+) -> dict:
+    """Everything in the answer that does not depend on the path being looked at."""
+    rec = _search_cached(h, market, pay, score_cfg, max_short_share, seed, n_paths)
+    fresh = futures_for(fresh_seed(seed), n_paths, market.equity_mean, market.equity_vol)
+    top3, best_run = [], None
+    for rank, c in enumerate(rec.ranked[:3], start=1):
+        rule = replace(c.rule, name=rule_title(c.rule))
+        run = simulate(h, rule, market, pay, fresh)
+        if best_run is None:
+            best_run = run
+        top3.append({
+            "rank": rank, "id": rule.id, "name": rule.name,
+            "saving_kind": rule.saving_kind, "saving_params": rule.saving_params,
+            "glide_start": rule.glide_start, "withdrawal_rate": rule.withdrawal_rate,
+            "feasible": is_feasible(c, max_short_share),   # on the search futures, as in /recommend
+            "bands": _bands_of(h, rule, run, score_cfg),
+        })
+    return {
+        "top3": top3,
+        "sample_paths": sample_paths(h, best_run, n_sample_paths),
+        "histograms": monte_carlo_histograms(h, pay, fresh, best_run),
+    }
+
+
+@app.post("/monte-carlo")
+def monte_carlo(req: MonteCarloIn) -> dict:
+    """The simulation behind the advice, on fresh futures: the best three rules, real savings paths
+    of the best one, histograms of the random draws, and one future year by year."""
+    if req.path is not None and req.path >= req.n_paths:
+        raise HTTPException(status_code=422, detail="path must be below n_paths")
+    h = Household(**req.household.model_dump())
+    market, pay, score_cfg = _resolve_params(req.pay_scenario, req.overrides)
+    if market.end_age < h.age:
+        raise HTTPException(status_code=422, detail="end_age must be at least household age")
+    key = (h, market, pay, score_cfg, req.max_short_share, req.seed, req.n_paths)
+    shared = _monte_carlo_cached(*key, req.n_sample_paths)
+    fseed = fresh_seed(req.seed)
+    fresh = futures_for(fseed, req.n_paths, market.equity_mean, market.equity_vol)
+    path = shared["sample_paths"]["highlights"]["median_idx"] if req.path is None else req.path
+    rows = one_future(h, _search_cached(*key).rule, market, pay, fresh, path)
+    at = max(0, h.retire_age - h.age)
+    return {
+        "seed": req.seed, "fresh_seed": fseed, "n_paths": req.n_paths,
+        **shared,
+        "selected_path": {
+            "path_idx": path,
+            "wealth_at_retirement": rows[at]["start"] if at < len(rows) else rows[-1]["end"],
+            "shortfall_years": sum(row["shortfall"] for row in rows),
+            "rows": rows,
+        },
     }
 
 
