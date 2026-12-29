@@ -125,8 +125,17 @@ Planda miras için orta seçenek λ = 1,5 "modelin varsayılanı" diye geçiyord
 
 ---
 
+## Son kontrol (30 Aralık)
+
+Kod değişmedi. PR 21 ve PR 22 birleşik haliyle denendi: 5 farklı aileyle sihirbaz baştan sona, "Explore What-Ifs", bütün kaydırıcıların iki ucu, yeni tohum, tek yol seçimi ve yaklaşık 900 rastgele aile. Hata çıkmadı; ekrandaki sayılar backend'inkiyle aynı.
+
+**Bulunan model sınırı:** Aile çalışırken birikimine hiç dokunmuyor. Maaş ihtiyacın altındaysa, elde birikim olsa bile o yıl "açık" sayılıyor. Örnek: ayda 30 bin TL maaş, 75 bin TL ihtiyaç, 2 milyon TL birikim. Model "100 gelecekten 0'ı korunuyor" diyor, birikim de büyümeye devam ediyor. İki örnek ailede maaş ihtiyacın üstünde olduğu için bu durum görülmüyor. Rapora sınır olarak yazıldı; değiştirmek bir model kararı.
+
+---
+
 ## Hoca sorarsa: kısa cevaplar
 
+- **Maaş yetmezse neden birikimden harcamıyor?** Kural ailemiz çalışırken yalnız ne kadar biriktirileceğini seçiyor, birikimden çekmeyi değil. Basitleştirme; raporun sınırlar bölümünde yazıyor.
 - **Neden 80 kural, neden daha fazla değil?** Her kural elle kontrol edilebilsin diye. Sonuç "80 basit kural içinde en iyisi"; "mümkün olan en iyi plan" demiyoruz.
 - **Artan para kuralı Carroll'un modeli mi?** Hayır, ondan esinlendi. Carroll'da harcama eldeki birikime de bakar; bizimki yalnız o yılki maaş ve ihtiyaca bakıyor.
 - **Neden sonuçlar yeni geleceklerde veriliyor?** 80 kuralın en iyisini seçince biraz da şanslı olanı seçmiş oluruz. Yeni gelecekler bu şansı ayıklar.

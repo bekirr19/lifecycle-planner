@@ -2,7 +2,7 @@
 
 Bu dosya Bekir ile Ömer'in ortak defteri. Neler konuşuldu, hangi kararlar alındı, kim neyi değiştirdi, hepsi burada. Kodda bir değişiklik yapan herkes, PR'ını açmadan önce en alttaki **Çalışma günlüğü** bölümüne bir kayıt ekler (şablon aşağıda).
 
-Son güncelleme: 28 Aralık 2026 (Bekir, zamanla değişen tasarruf ve `/monte-carlo`). Değişikliklerin adım adım anlatımı: [DEGISIKLIKLER.md](DEGISIKLIKLER.md)
+Son güncelleme: 30 Aralık 2026 (Bekir, son kontrol). Değişikliklerin adım adım anlatımı: [DEGISIKLIKLER.md](DEGISIKLIKLER.md)
 
 ---
 
@@ -172,6 +172,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 30.12.2026 — Bekir — Son kontrol ve raporda yeni bir sınır
+- **Ne değişti:** Yalnız belge. Raporun sınırlar bölümüne "çalışırken birikimden harcanmıyor" maddesi eklendi.
+- **Neden:** PR #21 + #22 birlikte son kez denendi. Maaşı ihtiyacının altında olan ama birikimi olan ailede model birikimi kullanmıyor ve her yılı açık sayıyor.
+- **Dosyalar:** `docs/ASSUMPTIONS_AND_CALIBRATION.md`, `docs/DEGISIKLIKLER.md`, `docs/NOTLAR.md`
+- **PR:** #22
+- **Açık kalan / dikkat:** Modelin böyle bir ailede birikimi kullanıp kullanmayacağı ekip kararı.
 
 ### 28.12.2026 — Bekir — Zamanla değişen tasarruf, 80 kurallı arama ve `/monte-carlo`
 - **Ne değişti:** `Rule`'a iki yeni tasarruf ailesi eklendi: `ramp` (oran işe başlama yaşından emekliliğe düz çizgiyle artar) ve `surplus` (maaştan ihtiyaç düşülür, kalanın payı biriktirilir). Arama 35 yerine 80 kural deniyor. `/recommend` planın 4.1 kontratındaki alanları, yeni `POST /monte-carlo` 4.2 kontratını dönüyor. Rapor için `docs/ASSUMPTIONS_AND_CALIBRATION.md` yazıldı.

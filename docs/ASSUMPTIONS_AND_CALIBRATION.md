@@ -148,6 +148,7 @@ These are constructed examples, not survey households.
 - **Pension.** There is no minimum pension, no retirement bonus and no survivor's pension.
 - **Family.** All children's costs end in the same year. Rent keeps pace with inflation for life. Buying a home or a car is not modelled.
 - **Length of life.** Everybody lives to 90.
+- **Using savings.** Savings are not used while the family works, and after retiring the family draws only 4% a year. If pay (or pension plus the 4%) is below need, the year counts as short even when the family has savings that could cover the gap. This matters for families whose pay is below their need; it does not happen for the two example families in a normal pay year.
 - **Rules.** The result is the best of 80 simple rules under these assumptions, not the best possible plan.
 - **Remaking the plan every year.** The search may pick a different rule as the family's age and savings change, so savings from following the advice year by year can differ from what the first plan shows. The 15 years of child costs also count from the day the plan is made, so a plan made later assumes a later end.
 
