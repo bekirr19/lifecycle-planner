@@ -1,26 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AdvisorExperience } from "./advisor/AdvisorExperience";
+import "./advisor/advisor.css";
 import {
   fetchExampleHouseholds,
+  fetchMonteCarlo,
   fetchRecommendation,
   runSimulation,
   validateHousehold,
 } from "./api";
 import { ExplainDrawer } from "./components/ExplainDrawer";
 import { ExplainTopicId, ResearchSectionId } from "./explainTopics";
-import { EndUserView } from "./planner/EndUserView";
+import {
+  modelToWizardProfile,
+  wizardProfileToModel,
+} from "./lib/wizardProfile";
 import { ResearchView } from "./research/ResearchView";
 import {
   CustomRuleParams,
   DEFAULT_HOUSEHOLD,
   DEFAULT_MAX_SHORT_SHARE,
+  DEFAULT_SCORE_CONFIG,
   ExampleHousehold,
   FALLBACK_EXAMPLE,
   Household,
   ModelOverrides,
+  MonteCarloResponse,
   PayScenarioId,
   RecommendResponse,
   RuleId,
   SimulateResponse,
+  WizardProfile,
 } from "./types";
 import "./workspace.css";
 
@@ -55,13 +64,14 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
   const [examples, setExamples] = useState<ExampleHousehold[]>([FALLBACK_EXAMPLE]);
   const [presetKey, setPresetKey] = useState<string>("teacher");
   const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);
-  const [selectedRule, setSelectedRule] = useState<RuleId>("age");
-  const [customRule, setCustomRule] = useState<CustomRuleParams>(INITIAL_CUSTOM_RULE);
+  const [selectedRule] = useState<RuleId>("age");
+  const [customRule] = useState<CustomRuleParams>(INITIAL_CUSTOM_RULE);
   const [payScenario, setPayScenario] = useState<PayScenarioId>("career");
   const [seed, setSeed] = useState<number>(2026);
   const [nPaths, setNPaths] = useState<number>(1000);
   const [maxShortShare, setMaxShortShare] = useState<number>(DEFAULT_MAX_SHORT_SHARE);
   const [overrides, setOverrides] = useState<ModelOverrides>({});
+  const [selectedPath, setSelectedPath] = useState<number | null>(null);
 
   const [sim, setSim] = useState<SimulateResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -74,6 +84,10 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
   const [recError, setRecError] = useState<string | null>(null);
   const recAbortRef = useRef<AbortController | null>(null);
   const baseAbortRef = useRef<AbortController | null>(null);
+
+  const [mc, setMc] = useState<MonteCarloResponse | null>(null);
+  const [mcLoading, setMcLoading] = useState(false);
+  const mcAbortRef = useRef<AbortController | null>(null);
 
   const [explainTopic, setExplainTopic] = useState<ExplainTopicId | null>(null);
   const [targetResearchSection, setTargetResearchSection] = useState<ResearchSectionId | null>(null);
@@ -109,8 +123,21 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
     sanitizedOverrides !== undefined ||
     Math.abs(maxShortShare - DEFAULT_MAX_SHORT_SHARE) > 1e-9;
 
-  // Keep an always-fresh baseline recommendation for the active household so Research Lab
-  // can show exact before-vs-after deltas whenever the professor adjusts a parameter.
+  // Keep Wizard personality seamlessly synced with active score overrides & shortfall cap
+  const wizardProfile: WizardProfile = useMemo(() => {
+    const activeScore = {
+      ...DEFAULT_SCORE_CONFIG,
+      ...(overrides.score ?? {}),
+    };
+    return modelToWizardProfile(activeScore, maxShortShare);
+  }, [overrides.score, maxShortShare]);
+
+  // Reset selected stochastic path index whenever the underlying future draw changes
+  useEffect(() => {
+    setSelectedPath(null);
+  }, [seed, nPaths, presetKey]);
+
+  // Keep baseline recommendation fresh for delta comparison in Research Workbench
   useEffect(() => {
     if (validationError) return;
     if (!hasOverrides) {
@@ -133,13 +160,13 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
       )
         .then((res) => setBaselineRec(res))
         .catch(() => {
-          // Non-fatal: baseline comparison overlay simply hides if aborted/unavailable
+          // Non-fatal
         });
     }, 180);
     return () => window.clearTimeout(timer);
   }, [household, payScenario, seed, nPaths, hasOverrides, rec, validationError]);
 
-  // Run /simulate for all fixed rules + custom rule
+  // Run /simulate for fixed baseline trajectories
   useEffect(() => {
     if (validationError) {
       setError(validationError);
@@ -182,7 +209,7 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
     return () => window.clearTimeout(timer);
   }, [household, customRule, payScenario, seed, nPaths, sanitizedOverrides, validationError]);
 
-  // Run /recommend (independent of custom rule slider)
+  // Run /recommend (lean & fast for both Customer Advisor and Research Workbench)
   useEffect(() => {
     if (validationError) {
       setRecLoading(false);
@@ -220,9 +247,54 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
                 : "Recommendation request failed."
           );
         });
-    }, 180);
+    }, 170);
     return () => window.clearTimeout(timer);
   }, [household, payScenario, seed, nPaths, maxShortShare, sanitizedOverrides, validationError]);
+
+  // Run /monte-carlo (only when Research Workbench is open so Customer Advisor stays snappy)
+  useEffect(() => {
+    if (mode !== "research" || validationError || !rec) return;
+    const timer = window.setTimeout(() => {
+      mcAbortRef.current?.abort();
+      const controller = new AbortController();
+      mcAbortRef.current = controller;
+      setMcLoading(true);
+      fetchMonteCarlo(
+        {
+          household,
+          pay_scenario: payScenario,
+          seed,
+          n_paths: nPaths,
+          max_short_share: maxShortShare,
+          overrides: sanitizedOverrides,
+          path: selectedPath,
+          n_sample_paths: 25,
+        },
+        rec,
+        controller.signal
+      )
+        .then((res) => {
+          setMc(res);
+          setMcLoading(false);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setMcLoading(false);
+        });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [
+    mode,
+    household,
+    payScenario,
+    seed,
+    nPaths,
+    maxShortShare,
+    sanitizedOverrides,
+    selectedPath,
+    rec,
+    validationError,
+  ]);
 
   function handleSelectPreset(ex: ExampleHousehold) {
     setPresetKey(ex.key);
@@ -238,11 +310,16 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
 
   function handlePayScenarioChange(next: PayScenarioId) {
     setPayScenario(next);
-    // Clear pay overrides when switching preset scenario so user choice takes effect cleanly
     if (overrides.pay) {
       const { pay: _removed, ...rest } = overrides;
       setOverrides(rest);
     }
+  }
+
+  function handleWizardProfileChange(next: WizardProfile) {
+    const mapped = wizardProfileToModel(next, overrides);
+    setOverrides(mapped.overrides);
+    setMaxShortShare(mapped.maxShortShare);
   }
 
   function handleResetOverrides() {
@@ -271,7 +348,7 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
           </div>
         </div>
 
-        <nav className="lp-mode-switch" role="tablist" aria-label="Application view mode">
+        <nav className="lp-mode-switch" role="tablist" aria-label="Application experience">
           <button
             type="button"
             role="tab"
@@ -279,7 +356,8 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
             className={mode === "planner" ? "is-active" : ""}
             onClick={() => onChangeMode("planner")}
           >
-            Planner
+            <span className="lp-mode-label">Customer Advisor</span>
+            <span className="lp-mode-hint">Guided plan</span>
           </button>
           <button
             type="button"
@@ -288,7 +366,8 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
             className={mode === "research" ? "is-active" : ""}
             onClick={() => onChangeMode("research")}
           >
-            Research Lab
+            <span className="lp-mode-label">Research Workbench</span>
+            <span className="lp-mode-hint">Monte Carlo &amp; theory</span>
           </button>
         </nav>
 
@@ -298,9 +377,9 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
               type="button"
               className="lp-override-pill"
               onClick={handleResetOverrides}
-              title="Click to reset custom Research Lab assumptions back to defaults"
+              title="Reset custom preferences and model assumptions back to defaults"
             >
-              Custom assumptions · Reset
+              Custom profile · Reset
             </button>
           )}
           <a className="lp-btn lp-btn-ghost" href="/docs" target="_blank" rel="noreferrer">
@@ -318,26 +397,22 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
       </header>
 
       {mode === "planner" ? (
-        <EndUserView
+        <AdvisorExperience
           dark={dark}
           examples={examples}
           presetKey={presetKey}
           household={household}
-          selectedRule={selectedRule}
-          customRule={customRule}
           payScenario={payScenario}
-          sim={sim}
+          wizardProfile={wizardProfile}
           rec={rec}
-          loading={loading}
+          sim={sim}
           recLoading={recLoading}
-          error={error}
-          recError={recError}
-          hasOverrides={hasOverrides}
+          validationError={validationError}
+          error={recError ?? error}
           onSelectPreset={handleSelectPreset}
           onChangeHousehold={setHousehold}
-          onChangeRule={setSelectedRule}
-          onChangeCustomRule={setCustomRule}
           onChangePayScenario={handlePayScenarioChange}
+          onChangeProfile={handleWizardProfileChange}
           onInspect={setExplainTopic}
           onOpenResearch={handleOpenResearch}
         />
@@ -349,6 +424,7 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
           household={household}
           presetName={presetName}
           payScenario={payScenario}
+          wizardProfile={wizardProfile}
           seed={seed}
           nPaths={nPaths}
           maxShortShare={maxShortShare}
@@ -356,6 +432,9 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
           sim={sim}
           rec={rec}
           baselineRec={hasOverrides ? baselineRec : null}
+          mc={mc}
+          mcLoading={mcLoading}
+          selectedPath={selectedPath}
           loading={loading}
           recLoading={recLoading}
           hasOverrides={hasOverrides}
@@ -367,6 +446,7 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
           onChangeNPaths={setNPaths}
           onChangeMaxShortShare={setMaxShortShare}
           onChangeOverrides={setOverrides}
+          onSelectPath={setSelectedPath}
           onResetOverrides={handleResetOverrides}
           onSwitchToPlanner={() => onChangeMode("planner")}
         />
