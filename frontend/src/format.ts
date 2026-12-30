@@ -271,7 +271,7 @@ export function buildAssumptionRows(params: {
         "Cautious real-return assumption. TÜİK: DİBS real return +3.62% in the 12 months to June 2026 (earlier years negative). No inflation risk modelled.",
       links: [
         {
-          label: "TÜİK, June 2026 (BloombergHT)",
+          label: "TÜİK Financial Returns, June 2026",
           href: "https://veriportali.tuik.gov.tr/tr/press/58221",
         },
       ],
