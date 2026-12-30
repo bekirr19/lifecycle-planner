@@ -761,7 +761,7 @@ export function buildGovernanceRows(params: {
       whoDecided: "Turkish Law No. 5510",
       rationale: "Statutory accrual rate of 2% per year of covered service, capped at 90%.",
       limitation: "Ignores cohort-specific minimum pension floors and updates in statutory multipliers.",
-      links: [{ label: "Law 5510 summary (memurlar.net)", href: "https://www.memurlar.net/haber/972476" }],
+      links: [{ label: "Law 5510, article 29", href: "https://ms.hmb.gov.tr/uploads/2019/01/1.5.5510.pdf" }],
     },
     {
       item: "Pensionable share of net pay φ_pen",

@@ -1,6 +1,6 @@
 # Assumptions and Calibration
 
-*Report section, written against the code as of 28 December 2026. All values below are read from `lifecycle_sim/params.py`, `career.py`, `recommend.py` and `score.py`; the Research page serves the same list from `evidence.py`. If a value changes in the code, change it here too.*
+*Report section, written against the code as of 30 December 2026. All values below are read from `lifecycle_sim/params.py`, `career.py`, `recommend.py` and `score.py`; the Research page serves the same list from `evidence.py`. If a value changes in the code, change it here too.*
 
 ## 1. How to read this section
 
@@ -142,7 +142,7 @@ These are constructed examples, not survey households.
 
 ## 9. Limits
 
-- **Sources.** Several figures come from news sites, calculators and price guides that quote the official source, not from the official source itself: TÜİK spending, inflation expectations, rent, car costs, and clerk and nurse pay. They should be checked against the originals before final submission.
+- **Sources.** Some figures were read in the press or in calculators and not in the official publication itself. The table in section 10 lists them.
 - **Markets.** Bonds carry no risk and no inflation surprise. Stock returns are independent and have no crash periods beyond the lognormal tail. The 4% mean is our choice, and Türkiye's recent record is too unstable to confirm it.
 - **Pay.** Shocks are small, independent and shared by both partners. There is no job loss, and promotions happen on time. Both partners have the same service history.
 - **Pension.** There is no minimum pension, no retirement bonus and no survivor's pension.
@@ -152,6 +152,26 @@ These are constructed examples, not survey households.
 - **Rules.** The result is the best of 80 simple rules under these assumptions, not the best possible plan.
 - **Remaking the plan every year.** The search may pick a different rule as the family's age and savings change, so savings from following the advice year by year can differ from what the first plan shows. The 15 years of child costs also count from the day the plan is made, so a plan made later assumes a later end.
 
+## 10. Source check
+
+Checked on 30 December 2026. No model value changed.
+
+| Figure | Result |
+|---|---|
+| Expected inflation 24.11 / 18.58 / 12.32% | Confirmed in the central bank's own report [21] |
+| Pension 2% a year, at most 90% | Confirmed in the text of Law 5510 [15] |
+| Pay coefficient 1.575512 | Confirmed in a copy of the ministry's circular [7]; the ministry's own file could not be read by our tool |
+| Spending 33,521 TL per equivalent adult | Two newspapers give the same figure (Diken [16] and Dünya, 2026); TÜİK bulletin not opened |
+| Spending shares | Two newspapers give the same shares (CNBC-e [17] and Dünya, 2026); TÜİK bulletin not opened |
+| Price index 142.33 | One table that copies TÜİK [19]; TÜİK bulletin 58299 not opened |
+| Bond return 3.62% | Two news sites give the same figure (BloombergHT [26] and Alomaliye); TÜİK bulletin not opened |
+| 13,581 km a year per car | Two news sites give the same figure (Chip [22] and Teknoblog); TÜİK bulletin not opened |
+| Average rent 29,099 TL | Endeksa, a private company, through the press [20]. There is no official counterpart; the user types in the real rent |
+| Traffic insurance 19.9 thousand TL | Fits the December limit of 20,092 TL, which is 1% above November's |
+| Clerk and nurse pay | Unofficial calculator [10, 11]. Still to be compared with a real payslip |
+
+The TÜİK site could not be reached from our working environment. Before submission, one of us should open the five TÜİK bulletins at <https://veriportali.tuik.gov.tr> and cite them directly.
+
 ## Sources
 
 1. Law 657 on Civil Servants, articles 36 and 43 (starting grade, indicator table). <https://csgb.gov.tr/Media/xmcphftj/657-sayılı-devlet-memurları-kanunu.pdf>
@@ -160,7 +180,7 @@ These are constructed examples, not survey households.
 4. Law 7417 (2022): additional indicators for teachers by grade. <https://www.lexpera.com.tr/resmi-gazete/metin/rg801y2022n31887k7417/1>
 5. Regulation on teaching career steps, article 11: specialist after 10 years, head teacher after 10 more. <https://www.lexpera.com.tr/mevzuat/yonetmelikler/aday-ogretmenlik-ve-ogretmenli-meslegi-kariyer-basamaklari-yonetmeligi>
 6. Specialist and head teacher pay by grade, July 2026. <https://www.harbiyehukuk.com/ogretmen-maaslari/>
-7. Civil-servant pay coefficients by half-year (1.575512 for July–December 2026). <https://www.alomaliye.com/memur-maas-katsayisi/>
+7. Treasury and Finance Ministry circular of 3 July 2026, no. 27998389-010.06.02-4870801: pay coefficient 1.575512 (copy of the text). <https://www.tayinsepeti.com/Haberdetay/MAL%C4%B0_VE_SOSYAL_HAKLARA_%C4%B0L%C4%B0%C5%9EK%C4%B0N_GENELGE_-_2026_TEMMUZ_-_ARALIK/2104>
 8. memurlar.net teacher payslip, grade 1/1, July 2026 (our formula gives the same gross and the same deductions). <https://www.memurlar.net/maas/ogretmen/>
 9. Ministry of Education staff: additional indicators and pay rates by grade. <https://mebpersonel.com/meb-personel/meb-tasra-personelinin-ek-odeme-yan-odeme-ve-ek-gosterge-haklari-h145399.html>
 10. Clerk pay by years of service, gross and net, July 2026 (unofficial calculator; our formula matches it within 2 TL). <https://saffetcelik.com.tr/blog/memur-2026-maasi>
@@ -168,13 +188,13 @@ These are constructed examples, not survey households.
 12. OECD Education at a Glance 2025, teacher pay by experience, in TEDMEM's report on Türkiye. <https://tedmem.org/storage/writes/December2025/OoYkyGBs9MwxRabLIHec.pdf>
 13. Aktuğ (2017), An Investigation of Income Profiles in Turkey, Boğaziçi University thesis, table 3. <https://digitalarchive.library.bogazici.edu.tr/items/278fe958-021d-448f-8ec5-c0eab63810ae/full>
 14. Aktuğ, Kuzubaş & Torul (2021), Heterogeneity in Labor Income Profiles: Evidence from Turkey, Empirical Economics 60, 2557–2587. <https://doi.org/10.1007/s00181-020-01848-w>
-15. Law 5510 pension: 2% per year of service, at most 90% (memurlar.net). <https://www.memurlar.net/haber/972476>
+15. Law 5510, article 29: 2% per year of service, at most 90%. <https://ms.hmb.gov.tr/uploads/2019/01/1.5.5510.pdf>
 16. TÜİK Household Budget Survey 2025: 33,521 TL a month per equivalent adult (Diken). <https://www.diken.com.tr/naki-bakir-tuketimin-agirlik-merkezi-zorunlu-harcamalara-kaymaya-devam-ediyor/>
 17. TÜİK Household Budget Survey 2025: spending shares by item (CNBC-e). <https://www.cnbce.com/veriler/tuik-son-tabloyu-acikladi-konut-kira-ulastirma-hangi-kaleme-ne-kadar-harcadik-h30893>
 18. TÜİK, Consumer Price Index methodology 2026, annex 1: weights of rent, home bills and transport items. <https://veriportali.tuik.gov.tr/tr/press/58297/metadata>
 19. Consumer price index, November 2026: 142.33 (2025 = 100). <https://www.hakedis.org/endeksler/tuketici-fiyat-genel-endeksi-ve-degisim-oranlari-2025>
 20. Average asking rent in Türkiye, November 2026: 29,099 TL a month (Endeksa). <https://www.emlakhaberajansi.com/kasimda-kira-29-bin-tlyi-asti-ilanlarda-indirim-yayiliyor.html>
-21. Central bank survey of market participants, December 2026: expected inflation. <https://www.forbes.com.tr/ekonomi/yil-sonu-enflasyon-beklentisi-yuzde-29-93-e-geriledi-12-ay-sonrasi-icin-yukseldi>
+21. Central Bank of Türkiye, Survey of Market Participants, December 2026: expected inflation 24.11% (12 months), 18.58% (24 months), 12.32% (5 years). <https://www.tcmb.gov.tr/wps/wcm/connect/085d78c0-9809-4b33-a6b6-21e0a22a6405/PKA_Rapor.pdf?MOD=AJPERES>
 22. TÜİK vehicle-kilometre statistics 2025: 13,581 km a year per car. <https://www.chip.com.tr/guncel/turkiyede-bir-otomobil-yilda-kac-kilometre-yapiyor-tuik-2025-verisini-acikladi_185546.html>
 23. Yearly cost of a car 2026: vehicle tax and an example budget for service and tyres. <https://www.kacyakar.com/blog/arabanin-yillik-masrafi-2026>
 24. Highest allowed traffic insurance price, Istanbul, step 4, November 2026. <https://teklifall.com/2026/11/23/trafik-sigortasi-ne-kadar-aralik-2026/>

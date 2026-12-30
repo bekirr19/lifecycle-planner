@@ -37,8 +37,8 @@ SOURCES = {
                "url": "https://www.lexpera.com.tr/mevzuat/yonetmelikler/aday-ogretmenlik-ve-ogretmenli-meslegi-kariyer-basamaklari-yonetmeligi"},
     "title_pay": {"label": "Specialist and head teacher pay by grade, July 2026",
                   "url": "https://www.harbiyehukuk.com/ogretmen-maaslari/"},
-    "coef": {"label": "Civil-servant pay coefficients by half-year (1.575512 for July–December 2026)",
-             "url": "https://www.alomaliye.com/memur-maas-katsayisi/"},
+    "coef": {"label": "Treasury and Finance Ministry circular of 3 July 2026, no. 27998389-010.06.02-4870801: pay coefficient 1.575512 (copy of the text)",
+             "url": "https://www.tayinsepeti.com/Haberdetay/MAL%C4%B0_VE_SOSYAL_HAKLARA_%C4%B0L%C4%B0%C5%9EK%C4%B0N_GENELGE_-_2026_TEMMUZ_-_ARALIK/2104"},
     "clerk_pay": {"label": "Clerk pay by years of service, gross and net, July 2026 (unofficial calculator; our formula matches it within 2 TL)",
                   "url": "https://saffetcelik.com.tr/blog/memur-2026-maasi"},
     "nurse_pay": {"label": "Nurse pay by years of service, July 2026 (unofficial calculator; our formula matches it within 2 TL)",
@@ -53,8 +53,8 @@ SOURCES = {
                    "url": "https://veriportali.tuik.gov.tr/tr/press/58297/metadata"},
     "rent": {"label": "Average asking rent in Türkiye, November 2026: 29,099 TL a month (Endeksa)",
              "url": "https://www.emlakhaberajansi.com/kasimda-kira-29-bin-tlyi-asti-ilanlarda-indirim-yayiliyor.html"},
-    "inflation_survey": {"label": "Central bank survey of market participants, December 2026: expected inflation",
-                         "url": "https://www.forbes.com.tr/ekonomi/yil-sonu-enflasyon-beklentisi-yuzde-29-93-e-geriledi-12-ay-sonrasi-icin-yukseldi"},
+    "inflation_survey": {"label": "Central Bank of Türkiye, Survey of Market Participants, December 2026: expected inflation 24.11% (12 months), 18.58% (24 months), 12.32% (5 years)",
+                         "url": "https://www.tcmb.gov.tr/wps/wcm/connect/085d78c0-9809-4b33-a6b6-21e0a22a6405/PKA_Rapor.pdf?MOD=AJPERES"},
     "car_km": {"label": "TÜİK vehicle-kilometre statistics 2025: 13,581 km a year per car",
                "url": "https://www.chip.com.tr/guncel/turkiyede-bir-otomobil-yilda-kac-kilometre-yapiyor-tuik-2025-verisini-acikladi_185546.html"},
     "car_prices": {"label": "Yearly cost of a car 2026: vehicle tax and an example budget for service and tyres",
@@ -77,8 +77,8 @@ SOURCES = {
              "url": "https://www.sciencedirect.com/science/article/pii/S2214845026001377"},
     "dibs": {"label": "TÜİK real returns, June 2026 (BloombergHT): government bonds +3.62% in 12 months",
              "url": "https://www.bloomberght.com/haziran-da-en-yuksek-reel-getiri-dibs-te-oldu-3782279"},
-    "law5510": {"label": "Law 5510 pension: 2% per year of service, at most 90% (memurlar.net)",
-                "url": "https://www.memurlar.net/haber/972476"},
+    "law5510": {"label": "Law 5510, article 29: 2% per year of service, at most 90%",
+                "url": "https://ms.hmb.gov.tr/uploads/2019/01/1.5.5510.pdf"},
 }
 
 _M = Market()
