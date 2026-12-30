@@ -116,13 +116,39 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
       const usedRate = plan ? plan.saving_rate_used : targetRate;
       const saveAmount = plan ? plan.save : totalPay * targetRate;
       const working = plan ? plan.working : h.age < h.retire_age;
+      const params = rule?.saving_params;
+      const savingRuleText =
+        rule?.saving_kind === "ramp"
+          ? "raises the saved share of net pay in a straight line over the career"
+          : rule?.saving_kind === "surplus"
+            ? "saves a fixed share of what is left of net pay after the need"
+            : "targets a fixed share of net pay to save";
+      // How this year's rate follows from the chosen rule
+      const rateSteps =
+        rule?.saving_kind === "ramp" && params?.start != null && params?.end != null
+          ? [
+              {
+                label: "This year's rate on the ramp (s_t)",
+                expression: `${formatPct(params.start)} + (${h.age} − ${h.service_start_age}) / (${h.retire_age} − 1 − ${h.service_start_age}) × (${formatPct(params.end)} − ${formatPct(params.start)})`,
+                result: formatPct(targetRate),
+              },
+            ]
+          : rule?.saving_kind === "surplus" && params?.surplus_share != null
+            ? [
+                {
+                  label: "This year's rate from the surplus rule (s_t)",
+                  expression: `${formatPct(params.surplus_share)} × max(0, ${formatYearlyMoney(totalPay)} − ${formatYearlyMoney(totalNeed)}) / ${formatYearlyMoney(totalPay)}`,
+                  result: formatPct(targetRate),
+                },
+              ]
+            : [];
 
       return {
         id: topic,
         title: working ? "How this year's saving amount is calculated" : "How retirement withdrawal is calculated",
         kicker: "Cash-flow decision · Year 0",
         plainSummary: working
-          ? "While working, the rule targets a fixed share of net pay to save, but never pushes this year's spending below the household's stated need (need protection guard)."
+          ? `While working, the rule ${savingRuleText}, but never pushes this year's spending below the household's stated need (need protection guard).`
           : "After retirement, the household lives on its simplified Law 5510 pension plus a fixed percentage withdrawal from accumulated savings.",
         formulaId: "policy",
         researchSection: "formulas",
@@ -133,8 +159,9 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
                 expression: `${formatYearlyMoney(h.income)} own + ${formatYearlyMoney(h.partner_income)} partner`,
                 result: formatYearlyMoney(totalPay),
               },
+              ...rateSteps,
               {
-                label: "Target saving rate from policy search (s*)",
+                label: "Target saving this year (rate × pay)",
                 expression: `${formatPct(targetRate)} × ${formatYearlyMoney(totalPay)}`,
                 result: formatYearlyMoney(totalPay * targetRate),
               },
@@ -165,9 +192,9 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
             ],
         provenance: [
           {
-            item: "Saving rate s*",
+            item: "Saving rule",
             source: "design",
-            detail: "Selected from the 0%–30% bounded grid search (5% steps) maximizing CRRA utility subject to ≤ 5% shortfall risk.",
+            detail: "Best of 80 tested rules (saving a fixed share, a share that rises over the career, or a share of the surplus after need) by CRRA utility, within the shortfall limit.",
           },
           {
             item: "Need protection guard (protect_need)",
@@ -292,8 +319,8 @@ export function buildExplainContent(topic: ExplainTopicId, ctx: ExplainContext):
         provenance: [
           {
             item: "Glide path family (g − age)%",
-            source: "published",
-            detail: "Inspired by Bogle's 'age in bonds' rule and target-date funds; g ∈ {80, 90, 100, 110, 120} is searched per household.",
+            source: "review",
+            detail: "Less risk with age follows the literature; the straight line and its values are our choice. Inspired by Bogle's 'age in bonds' rule and target-date funds; g ∈ {80, 90, 100, 110, 120} is searched per household.",
           },
           {
             item: "BIST 100 real return & volatility",
@@ -771,8 +798,8 @@ export function buildGovernanceRows(params: {
       item: "Age-declining stock glide path w_t = (g − age)%",
       category: "rule",
       value: "g ∈ {80, 90, 100, 110, 120}",
-      source: "published",
-      whoDecided: "Lifecycle finance theory + Bogle/Vanguard rule",
+      source: "review",
+      whoDecided: "Direction from literature; straight line and values are our choice",
       rationale: "Captures Cocco, Gomes & Maenhout (2005) de-risking as human capital converts into financial wealth; 100 − age is the classic Bogle benchmark.",
       limitation: "Linear in age rather than wealth-to-income ratio.",
     },

@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       "/simulate": "http://127.0.0.1:8000",
       "/recommend": "http://127.0.0.1:8000",
+      "/monte-carlo": "http://127.0.0.1:8000",
       "/explain": "http://127.0.0.1:8000",
       "/sensitivity": "http://127.0.0.1:8000",
       "/evidence": "http://127.0.0.1:8000",

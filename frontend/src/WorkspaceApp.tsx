@@ -10,6 +10,7 @@ import {
 } from "./api";
 import { ExplainDrawer } from "./components/ExplainDrawer";
 import { ExplainTopicId, ResearchSectionId } from "./explainTopics";
+import { householdsMatch } from "./format";
 import {
   modelToWizardProfile,
   wizardProfileToModel,
@@ -332,7 +333,13 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
     onChangeMode("research");
   }
 
-  const activePreset = examples.find((e) => e.key === presetKey);
+  // An example counts as selected only while its values are unchanged
+  const activePreset = examples.find(
+    (e) =>
+      e.key === presetKey &&
+      householdsMatch(household, e.household) &&
+      (!e.pay_scenario || e.pay_scenario === payScenario)
+  );
   const presetName = activePreset?.name ?? "Custom household";
 
   return (
@@ -400,7 +407,7 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
         <AdvisorExperience
           dark={dark}
           examples={examples}
-          presetKey={presetKey}
+          presetKey={activePreset?.key ?? ""}
           household={household}
           payScenario={payScenario}
           wizardProfile={wizardProfile}
@@ -420,7 +427,7 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
         <ResearchView
           dark={dark}
           examples={examples}
-          presetKey={presetKey}
+          presetKey={activePreset?.key ?? ""}
           household={household}
           presetName={presetName}
           payScenario={payScenario}

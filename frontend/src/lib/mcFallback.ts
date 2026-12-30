@@ -97,10 +97,15 @@ interface SimCandidateSpec {
   ce: number;
 }
 
+/** Point reached in the career, 0..1. Same as career_share() in lifecycle_sim/rules.py. */
+export function careerShareAt(age: number, serviceStartAge: number, retireAge: number): number {
+  const years = retireAge - 1 - serviceStartAge;
+  return years <= 0 ? 0 : Math.min(1, Math.max(0, (age - serviceStartAge) / years));
+}
+
 function targetConsumption(
   spec: SimCandidateSpec,
-  t: number,
-  nWorkYears: number,
+  careerShare: number,
   y: number,
   need: number
 ): number {
@@ -114,8 +119,7 @@ function targetConsumption(
     spec.saving_params?.start != null &&
     spec.saving_params?.end != null
   ) {
-    const frac = nWorkYears > 1 ? Math.min(1, t / (nWorkYears - 1)) : 1;
-    rate = spec.saving_params.start + frac * (spec.saving_params.end - spec.saving_params.start);
+    rate = spec.saving_params.start + careerShare * (spec.saving_params.end - spec.saving_params.start);
   }
   const planned = (1 - rate) * y;
   return Math.max(planned, Math.min(need, y));
@@ -138,7 +142,6 @@ function simulateRuleClient(
 } {
   const nPaths = eqReturns.length;
   const nYears = needs.length;
-  const nWorkYears = Math.max(0, household.retire_age - household.age);
   const retIdx = Math.min(nYears, Math.max(0, household.retire_age - household.age));
 
   const wealthPaths: Float64Array[] = [];
@@ -174,7 +177,7 @@ function simulateRuleClient(
         y = expectedIncomes[t] * sh;
         avgShockSum += sh;
         workCnt += 1;
-        c = targetConsumption(spec, t, nWorkYears, y, needs[t]);
+        c = targetConsumption(spec, careerShareAt(age, household.service_start_age, household.retire_age), y, needs[t]);
       } else {
         // Scale expected 5510 pension slightly by average realized career shock
         const careerFactor = workCnt > 0 ? 0.5 + 0.5 * (avgShockSum / workCnt) : 1.0;
@@ -478,7 +481,7 @@ export function buildMonteCarloPreview(params: {
       const c = Math.min(
         Math.max(
           working
-            ? targetConsumption(spec, t, nWorkYears, y, needs[t])
+            ? targetConsumption(spec, careerShareAt(age, household.service_start_age, household.retire_age), y, needs[t])
             : y + spec.withdrawal_rate * w,
           0
         ),

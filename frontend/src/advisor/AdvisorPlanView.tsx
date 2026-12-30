@@ -9,14 +9,11 @@ import {
   formatYearlyMoney,
 } from "../format";
 import {
-  BEQUEST_MAP,
   deriveSavingRateByAge,
   describeProfileBadge,
   describeRulePlain,
   formatSavingSchedule,
-  PATIENCE_MAP,
   RISK_MAP,
-  SAFETY_MAP,
   savingKindLabel,
 } from "../lib/wizardProfile";
 import {
@@ -103,6 +100,9 @@ export function AdvisorPlanView({
   const stockPctNow = p ? Math.round(p.equity_weight * 100) : 0;
   const bondPctNow = 100 - stockPctNow;
   const protectedCount = sum ? Math.round((1 - sum.share_paths_short) * 100) : 99;
+
+  const payBelowNeed = Boolean(p && p.working && p.income < p.need - 1e-6);
+  const noSafeRule = rec?.search.n_feasible === 0;
 
   const savingRateByAge = useMemo(() => {
     if (!bands || !rule) return [];
@@ -196,14 +196,14 @@ export function AdvisorPlanView({
 
     const baseLayout = (height: number, ySuffix: string, yRange?: number[]): PlotlyLayout => ({
       height,
-      margin: { l: 56, r: 16, t: 22, b: 56 },
+      margin: { l: 56, r: 16, t: 40, b: 48 },
       paper_bgcolor: "rgba(0,0,0,0)",
       plot_bgcolor: "rgba(0,0,0,0)",
       font,
       hovermode: "x unified",
       hoverlabel: { bgcolor: hoverBg, bordercolor: hoverBorder, font: { color: ink, size: 12 } },
       showlegend: true,
-      legend: { orientation: "h", x: 0, y: -0.22, xanchor: "left", yanchor: "top", font: { size: 11.5 } },
+      legend: { orientation: "h", x: 0, y: 1.03, xanchor: "left", yanchor: "bottom", font: { size: 11.5 } },
       xaxis: {
         title: { text: "Age", font: { size: 11.5, color: muted } },
         gridcolor: "rgba(0,0,0,0)",
@@ -377,7 +377,7 @@ export function AdvisorPlanView({
         },
       ],
       layout: {
-        ...baseLayout(270, "k TL"),
+        ...baseLayout(290, "k TL"),
         ...rMarkStep,
       },
     };
@@ -450,6 +450,20 @@ export function AdvisorPlanView({
         {error && (
           <div className="adv-alert-error" role="alert">
             {error}
+          </div>
+        )}
+
+        {payBelowNeed && p && (
+          <div className="adv-alert-error" role="alert">
+            Your monthly pay ({formatPerMonth(p.income)}) is below your essential bills (
+            {formatPerMonth(p.need)}), so there is no room to save this year. The plan does not count
+            on using your savings while you work. Please check your bills in step 2.
+          </div>
+        )}
+        {noSafeRule && !payBelowNeed && (
+          <div className="adv-alert-error" role="alert">
+            None of the tested plans reaches the safety level you chose. This is the one that comes
+            closest; {p && !p.working ? "" : "retiring later or "}lowering monthly bills would help.
           </div>
         )}
 
@@ -572,12 +586,6 @@ export function AdvisorPlanView({
                   ))}
                 </div>
               </div>
-              <span className="adv-derived-mini" title="Parameters derived from your Wizard answers">
-                &gamma;={RISK_MAP[wizardProfile.risk].gamma.toFixed(0)} &middot; &beta;=
-                {PATIENCE_MAP[wizardProfile.patience].beta.toFixed(2)} &middot; &lambda;=
-                {BEQUEST_MAP[wizardProfile.bequest].lambda.toFixed(1)} &middot; &le;
-                {Math.round(SAFETY_MAP[wizardProfile.safety].maxShort * 100)}%
-              </span>
             </div>
           </div>
 
@@ -841,8 +849,8 @@ export function AdvisorPlanView({
                   </span>
                   <input
                     type="range"
-                    min={Math.max(50, household.age + 1)}
-                    max={72}
+                    min={Math.max(household.age, Math.min(50, household.retire_age))}
+                    max={Math.max(72, household.retire_age)}
                     step={1}
                     value={household.retire_age}
                     onChange={(e) =>

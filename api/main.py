@@ -6,8 +6,9 @@ Then open http://127.0.0.1:8000 for the interface, or http://127.0.0.1:8000/docs
 for the generated OpenAPI documentation.
 """
 from dataclasses import asdict, replace
-from functools import lru_cache
+from functools import lru_cache, wraps
 from pathlib import Path
+from threading import Lock
 from typing import Literal, Optional
 
 import numpy as np
@@ -244,7 +245,22 @@ def _deterministic_trace(h: Household, rule: Rule, m: Market, pay: PayScenario) 
     return rows
 
 
+_COMPUTE = Lock()
+
+
+def one_at_a_time(endpoint):
+    """Run the heavy endpoints one after another. The simulator makes thousands of short numpy calls,
+    and threads that swap between those calls wait for each other: three searches at once took about
+    7 s instead of 1.5 s. Waiting in line is faster, and equal requests then hit the cache."""
+    @wraps(endpoint)
+    def run(*args, **kwargs):
+        with _COMPUTE:
+            return endpoint(*args, **kwargs)
+    return run
+
+
 @app.post("/simulate")
+@one_at_a_time
 def run_simulation(req: SimulateIn) -> dict:
     """Run the three baseline rules and the custom rule on the same futures."""
     h = Household(**req.household.model_dump())
@@ -373,6 +389,7 @@ def _recommend_cached(
 
 
 @app.post("/recommend")
+@one_at_a_time
 def recommend_this_year(req: RecommendIn) -> dict:
     """Search 80 rules (three saving families x five stock paths) for this household, re-test the best one on
     fresh futures, and return this year's plan (save, spend, stocks, bonds) plus audit details."""
@@ -390,6 +407,7 @@ class ExplainIn(RecommendIn):
 
 
 @app.post("/explain")
+@one_at_a_time
 def explain(req: ExplainIn) -> dict:
     """The steps behind this household's advice: pay path, pension, theory, all tested rules
     and one simulated future year by year."""
@@ -451,6 +469,7 @@ def _monte_carlo_cached(
 
 
 @app.post("/monte-carlo")
+@one_at_a_time
 def monte_carlo(req: MonteCarloIn) -> dict:
     """The simulation behind the advice, on fresh futures: the best three rules, real savings paths
     of the best one, histograms of the random draws, and one future year by year."""
@@ -485,6 +504,7 @@ def _sensitivity_cached(h: Household, pay_key: str, seed: int, n_paths: int) -> 
 
 
 @app.post("/sensitivity")
+@one_at_a_time
 def run_sensitivity(req: RecommendIn) -> dict:
     """Rerun the search with one assumption changed at a time."""
     h = Household(**req.household.model_dump())

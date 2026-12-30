@@ -508,6 +508,9 @@ export interface SensitivityRow {
   group: string;
   label: string;
   change: string;
+  rule_id?: string;
+  saving_kind?: SavingKind;
+  saving_params?: SavingParams;
   saving_rate: number;
   glide_start: number;
   stock_share: number;

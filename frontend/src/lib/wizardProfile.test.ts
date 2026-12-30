@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMonteCarloPreview } from "./mcFallback";
+import { buildMonteCarloPreview, careerShareAt } from "./mcFallback";
 import {
   deriveSavingRateByAge,
   describeProfileBadge,
@@ -72,16 +72,19 @@ describe("Time-varying saving descriptions and saving_rate_by_age derivation", (
     const rampMsg = describeRulePlain(
       {
         saving_kind: "ramp",
-        saving_params: { start: 0.05, end: 0.25 },
-        saving_rate: 0.05,
+        saving_params: { start: 0, end: 0.15 },
+        saving_rate: 0.0439,
         glide_start: 90,
+        withdrawal_rate: 0.04,
         equity_at_retirement: 0.25,
       },
       35,
       65
     );
-    expect(rampMsg).toContain("5%");
-    expect(rampMsg).toContain("25%");
+    // This year's rate, not the first career year's rate (0%)
+    expect(rampMsg).toContain("Save 4.4% of pay this year");
+    expect(rampMsg).toContain("15% in your last working year");
+    expect(rampMsg).not.toContain("Save 0%");
     expect(rampMsg).toContain("55% in Turkish stocks");
 
     const surplusMsg = describeRulePlain(
@@ -90,12 +93,21 @@ describe("Time-varying saving descriptions and saving_rate_by_age derivation", (
         saving_params: { surplus_share: 0.5 },
         saving_rate: 0.1,
         glide_start: 80,
+        withdrawal_rate: 0.04,
         equity_at_retirement: 0.15,
       },
       35,
       65
     );
     expect(surplusMsg).toContain("50% of what remains");
+
+    const retiredMsg = describeRulePlain(
+      { saving_kind: "flat", saving_rate: 0, glide_start: 110, withdrawal_rate: 0.04, equity_at_retirement: 0.45 },
+      65,
+      65
+    );
+    expect(retiredMsg).toContain("4% of your savings");
+    expect(retiredMsg).not.toContain("working years");
   });
 
   it("uses backend saving_rate_by_age when supplied and falls back cleanly otherwise", () => {
@@ -126,6 +138,15 @@ describe("Time-varying saving descriptions and saving_rate_by_age derivation", (
     expect(deriveSavingRateByAge(baseBands, 65, 0.1)).toEqual([0.1, 0.2, 0]);
     const withBackend = { ...baseBands, saving_rate_by_age: [0.05, 0.25, 0] };
     expect(deriveSavingRateByAge(withBackend, 65, 0.1)).toEqual([0.05, 0.25, 0]);
+  });
+});
+
+describe("Ramp timing in the offline preview", () => {
+  it("starts from the age work started, like career_share() in Python", () => {
+    expect(careerShareAt(23, 23, 65)).toBe(0);
+    expect(careerShareAt(35, 23, 65)).toBeCloseTo(12 / 41);
+    expect(careerShareAt(64, 23, 65)).toBe(1);
+    expect(careerShareAt(40, 40, 41)).toBe(0);
   });
 });
 

@@ -133,6 +133,15 @@ Kod değişmedi. PR 21 ve PR 22 birleşik haliyle denendi: 5 farklı aileyle sih
 
 ---
 
+## Arayüz düzeltmeleri (30 Aralık)
+
+1. **Müşteri ekranı sadeleşti.** γ (risk), β (sabır) ve λ (miras) yalnız Research ekranında. Sihirbaz bu değerleri dört sorunun cevabından kendisi buluyor.
+2. **Denklem 5 modelle aynı oldu.** `s = s0 + k (s1 − s0)`, `k = (yaş − işe başlama) / (emeklilik − 1 − işe başlama)`. Öğretmen: k = (35 − 23) / (65 − 1 − 23) = 12/41 = 0,29; oran = 0 + 0,29 × %15 = %4,4.
+3. **Uyarılar eklendi.** Maaş ihtiyacın altındaysa ya da hiçbir kural güvenlik sınırını geçmiyorsa plan sayfasının üstünde yazıyor.
+4. **Aynı anda gelen istekler sıraya girdi.** Python'da aynı anda çalışan aramalar birbirini yavaşlatıyordu. Şimdi biri bitince öbürü başlıyor ve toplam süre 6,8 sn'den 1,4 sn'ye indi. Hesap değişmedi.
+
+---
+
 ## Hoca sorarsa: kısa cevaplar
 
 - **Maaş yetmezse neden birikimden harcamıyor?** Kural ailemiz çalışırken yalnız ne kadar biriktirileceğini seçiyor, birikimden çekmeyi değil. Basitleştirme; raporun sınırlar bölümünde yazıyor.
