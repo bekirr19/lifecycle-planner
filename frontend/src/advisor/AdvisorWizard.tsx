@@ -791,50 +791,24 @@ export function AdvisorWizard({
                 )}
               </div>
 
-              <div className="adv-input-row adv-input-2">
-                <div className="adv-field-group">
-                  <span className="adv-group-title">Children at home</span>
-                  <div className="adv-num-pills" role="group" aria-label="Number of children">
-                    {[0, 1, 2, 3, 4].map((cnt) => (
-                      <button
-                        key={cnt}
-                        type="button"
-                        className={
-                          (cnt < 4 && household.children === cnt) ||
-                          (cnt === 4 && household.children >= 4)
-                            ? "is-active"
-                            : ""
-                        }
-                        onClick={() => onChangeHousehold({ ...household, children: cnt })}
-                      >
-                        {cnt === 4 ? (household.children > 4 ? String(household.children) : "4+") : cnt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="adv-field-group">
-                  <span className="adv-group-title">Everyday transport</span>
-                  <div className="adv-choice-grid adv-choice-2">
+              <div className="adv-field-group">
+                <span className="adv-group-title">Children at home</span>
+                <div className="adv-num-pills" role="group" aria-label="Number of children">
+                  {[0, 1, 2, 3, 4].map((cnt) => (
                     <button
+                      key={cnt}
                       type="button"
-                      className={`adv-choice-card adv-choice-inline ${household.car === false ? "is-selected" : ""}`}
-                      aria-pressed={household.car === false}
-                      onClick={() => onChangeHousehold({ ...household, car: false })}
+                      className={
+                        (cnt < 4 && household.children === cnt) ||
+                        (cnt === 4 && household.children >= 4)
+                          ? "is-active"
+                          : ""
+                      }
+                      onClick={() => onChangeHousehold({ ...household, children: cnt })}
                     >
-                      <Icon name="transit" />
-                      <strong>Transit</strong>
+                      {cnt === 4 ? (household.children > 4 ? String(household.children) : "4+") : cnt}
                     </button>
-                    <button
-                      type="button"
-                      className={`adv-choice-card adv-choice-inline ${household.car === true ? "is-selected" : ""}`}
-                      aria-pressed={household.car === true}
-                      onClick={() => onChangeHousehold({ ...household, car: true })}
-                    >
-                      <Icon name="car" />
-                      <strong>Car</strong>
-                    </button>
-                  </div>
+                  ))}
                 </div>
               </div>
 
@@ -843,6 +817,20 @@ export function AdvisorWizard({
                   <span className="adv-eyebrow">Estimated monthly essential bills</span>
                   <div className="adv-need-val">
                     <strong>{fmtMonthlyRealTL(needInfo.total)} / month</strong>
+                  </div>
+                  <div className="adv-need-parts">
+                    Includes basics
+                    {household.children > 0 ? ` + ${household.children} ${household.children === 1 ? "child" : "children"}` : ""}
+                    {household.housing === "rent"
+                      ? " + rent"
+                      : household.housing === "mortgage" && household.mortgage_years > 0
+                        ? " + home loan"
+                        : ""}
+                    {household.car === true
+                      ? " + car (~10,700 TL/mo)"
+                      : household.car === false
+                        ? ` + transit (~${Math.round((33.521 * 1.4233 * 0.046 * (1.5 + 0.3 * household.children) * 1000) / 100) * 100 >= 1000 ? (Math.round((33.521 * 1.4233 * 0.046 * (1.5 + 0.3 * household.children) * 1000) / 100) * 100).toLocaleString("en-US") : "4,600"} TL/mo)`
+                        : ""}
                   </div>
                 </div>
                 <button
@@ -855,35 +843,79 @@ export function AdvisorWizard({
               </div>
 
               {showCustomNeed && (
-                <div className="adv-input-row adv-input-2">
-                  <label className="adv-num-box">
-                    <span>Monthly basics (food, utilities, etc.)</span>
-                    <TLNumberInput
-                      ariaLabel="Monthly basics in TL"
-                      value={monthlyTLValue(household.spending_need)}
-                      suffix="TL / mo"
-                      onChange={(val) =>
-                        onChangeHousehold({
-                          ...household,
-                          spending_need: (val * 12) / 1000,
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="adv-num-box">
-                    <span>Monthly extra per child</span>
-                    <TLNumberInput
-                      ariaLabel="Monthly extra per child in TL"
-                      value={monthlyTLValue(household.need_per_child)}
-                      suffix="TL / mo"
-                      onChange={(val) =>
-                        onChangeHousehold({
-                          ...household,
-                          need_per_child: (val * 12) / 1000,
-                        })
-                      }
-                    />
-                  </label>
+                <div className="adv-adjust-panel">
+                  <div className="adv-input-row adv-input-2">
+                    <label className="adv-num-box">
+                      <span>Monthly basics (food, utilities, etc.)</span>
+                      <TLNumberInput
+                        ariaLabel="Monthly basics in TL"
+                        value={monthlyTLValue(household.spending_need)}
+                        suffix="TL / mo"
+                        onChange={(val) =>
+                          onChangeHousehold({
+                            ...household,
+                            spending_need: (val * 12) / 1000,
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="adv-num-box">
+                      <span>Monthly extra per child</span>
+                      <TLNumberInput
+                        ariaLabel="Monthly extra per child in TL"
+                        value={monthlyTLValue(household.need_per_child)}
+                        suffix="TL / mo"
+                        onChange={(val) =>
+                          onChangeHousehold({
+                            ...household,
+                            need_per_child: (val * 12) / 1000,
+                          })
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <div className="adv-field-group">
+                    <span className="adv-group-title">Transport cost assumption</span>
+                    <div className="adv-choice-grid adv-choice-3">
+                      <button
+                        type="button"
+                        className={`adv-choice-card adv-choice-compact ${household.car === false ? "is-selected" : ""}`}
+                        aria-pressed={household.car === false}
+                        onClick={() => onChangeHousehold({ ...household, car: false })}
+                      >
+                        <strong>Public transit</strong>
+                        <p>
+                          +
+                          {(
+                            Math.round(
+                              (33.521 * 1.4233 * 0.046 * (1.5 + 0.3 * household.children) * 1000) /
+                                100
+                            ) * 100
+                          ).toLocaleString("en-US")}{" "}
+                          TL / mo (TÜİK)
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        className={`adv-choice-card adv-choice-compact ${household.car === true ? "is-selected" : ""}`}
+                        aria-pressed={household.car === true}
+                        onClick={() => onChangeHousehold({ ...household, car: true })}
+                      >
+                        <strong>Own a car</strong>
+                        <p>+10,700 TL / mo (fuel, tax, service)</p>
+                      </button>
+                      <button
+                        type="button"
+                        className={`adv-choice-card adv-choice-compact ${household.car === null ? "is-selected" : ""}`}
+                        aria-pressed={household.car === null}
+                        onClick={() => onChangeHousehold({ ...household, car: null })}
+                      >
+                        <strong>In my basics</strong>
+                        <p>+0 TL extra (already counted above)</p>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

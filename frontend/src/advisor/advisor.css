@@ -1391,6 +1391,15 @@
   color: var(--lp-accent);
 }
 
+.adv-adjust-panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--lp-bg);
+  border: 1px solid var(--lp-border);
+}
+
 /* ==================== ADVISOR RESPONSIVE ==================== */
 @media (max-width: 960px) {
   .adv-hero-grid,
