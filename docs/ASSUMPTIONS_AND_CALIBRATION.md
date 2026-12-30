@@ -161,16 +161,17 @@ Checked on 30 December 2026. No model value changed.
 | Expected inflation 24.11 / 18.58 / 12.32% | Confirmed in the central bank's own report [21] |
 | Pension 2% a year, at most 90% | Confirmed in the text of Law 5510 [15] |
 | Pay coefficient 1.575512 | Confirmed in a copy of the ministry's circular [7]; the ministry's own file could not be read by our tool |
-| Spending 33,521 TL per equivalent adult | Two newspapers give the same figure (Diken [16] and Dünya, 2026); TÜİK bulletin not opened |
-| Spending shares | Two newspapers give the same shares (CNBC-e [17] and Dünya, 2026); TÜİK bulletin not opened |
-| Price index 142.33 | One table that copies TÜİK [19]; TÜİK bulletin 58299 not opened |
-| Bond return 3.62% | Two news sites give the same figure (BloombergHT [26] and Alomaliye); TÜİK bulletin not opened |
-| 13,581 km a year per car | Two news sites give the same figure (Chip [22] and Teknoblog); TÜİK bulletin not opened |
+| Spending 33,521 TL per equivalent adult | Confirmed in TÜİK's own table: 33,520.88 TL, on the modified OECD scale [16] |
+| Spending shares | Confirmed in the same table; the items we count without home bills add up to 37.8% [17] |
+| Basket weights | Confirmed in TÜİK's weight table: housing 11.402 minus rent 6.764 leaves 4.638 for home bills; bus, metro, tram and ferry add up to 3.718 [18] |
+| Price index 142.33 | Confirmed in TÜİK's own table [19] |
+| Bond return 3.62% | Confirmed in TÜİK's bulletin [26] |
+| 13,581 km a year per car | Confirmed in TÜİK's bulletin [22] |
 | Average rent 29,099 TL | Endeksa, a private company, through the press [20]. There is no official counterpart; the user types in the real rent |
-| Traffic insurance 19.9 thousand TL | Fits the December limit of 20,092 TL, which is 1% above November's |
+| Traffic insurance 19.9 thousand TL | Not confirmed in an official source; fits the December limit of 20,092 TL, which is 1% above November's |
 | Clerk and nurse pay | Unofficial calculator [10, 11]. Still to be compared with a real payslip |
 
-The TÜİK site could not be reached from our working environment. Before submission, one of us should open the five TÜİK bulletins at <https://veriportali.tuik.gov.tr> and cite them directly.
+The TÜİK figures were read in TÜİK's own data portal. The rows that are not marked as confirmed still rest on a private company, a copy or an unofficial calculator.
 
 ## Sources
 
@@ -189,17 +190,17 @@ The TÜİK site could not be reached from our working environment. Before submis
 13. Aktuğ (2017), An Investigation of Income Profiles in Turkey, Boğaziçi University thesis, table 3. <https://digitalarchive.library.bogazici.edu.tr/items/278fe958-021d-448f-8ec5-c0eab63810ae/full>
 14. Aktuğ, Kuzubaş & Torul (2021), Heterogeneity in Labor Income Profiles: Evidence from Turkey, Empirical Economics 60, 2557–2587. <https://doi.org/10.1007/s00181-020-01848-w>
 15. Law 5510, article 29: 2% per year of service, at most 90%. <https://ms.hmb.gov.tr/uploads/2019/01/1.5.5510.pdf>
-16. TÜİK Household Budget Survey 2025: 33,521 TL a month per equivalent adult (Diken). <https://www.diken.com.tr/naki-bakir-tuketimin-agirlik-merkezi-zorunlu-harcamalara-kaymaya-devam-ediyor/>
-17. TÜİK Household Budget Survey 2025: spending shares by item (CNBC-e). <https://www.cnbce.com/veriler/tuik-son-tabloyu-acikladi-konut-kira-ulastirma-hangi-kaleme-ne-kadar-harcadik-h30893>
-18. TÜİK, Consumer Price Index methodology 2026, annex 1: weights of rent, home bills and transport items. <https://veriportali.tuik.gov.tr/tr/press/58297/metadata>
-19. Consumer price index, November 2026: 142.33 (2025 = 100). <https://www.hakedis.org/endeksler/tuketici-fiyat-genel-endeksi-ve-degisim-oranlari-2025>
+16. TÜİK, Household Consumption Expenditure 2025, bulletin 58010, table 1: 33,521 TL a month per equivalent adult. <https://veriportali.tuik.gov.tr/tr/press/58010>
+17. TÜİK, Household Consumption Expenditure 2025, bulletin 58010, table 1: spending shares by item. <https://veriportali.tuik.gov.tr/tr/press/58010>
+18. TÜİK, Consumer Price Index basket and weights 2026, table of bulletin 58299: weights of rent, home bills and transport items. <https://veriportali.tuik.gov.tr/tr/press/58299>
+19. TÜİK, Consumer Price Index, November 2026, bulletin 58299: 142.33 (2025 = 100). <https://veriportali.tuik.gov.tr/tr/press/58299>
 20. Average asking rent in Türkiye, November 2026: 29,099 TL a month (Endeksa). <https://www.emlakhaberajansi.com/kasimda-kira-29-bin-tlyi-asti-ilanlarda-indirim-yayiliyor.html>
 21. Central Bank of Türkiye, Survey of Market Participants, December 2026: expected inflation 24.11% (12 months), 18.58% (24 months), 12.32% (5 years). <https://www.tcmb.gov.tr/wps/wcm/connect/085d78c0-9809-4b33-a6b6-21e0a22a6405/PKA_Rapor.pdf?MOD=AJPERES>
-22. TÜİK vehicle-kilometre statistics 2025: 13,581 km a year per car. <https://www.chip.com.tr/guncel/turkiyede-bir-otomobil-yilda-kac-kilometre-yapiyor-tuik-2025-verisini-acikladi_185546.html>
+22. TÜİK, Vehicle-kilometre Statistics 2025, bulletin 58135: 13,581 km a year per car. <https://veriportali.tuik.gov.tr/tr/press/58135>
 23. Yearly cost of a car 2026: vehicle tax and an example budget for service and tyres. <https://www.kacyakar.com/blog/arabanin-yillik-masrafi-2026>
 24. Highest allowed traffic insurance price, Istanbul, step 4, November 2026. <https://teklifall.com/2026/11/23/trafik-sigortasi-ne-kadar-aralik-2026/>
 25. Taşkıran (2026), Borsa Istanbul Review: BIST 100 monthly s.d. 6.84%, 2018–2025. <https://www.sciencedirect.com/science/article/pii/S2214845026001377>
-26. TÜİK real returns, June 2026 (BloombergHT): government bonds +3.62% in 12 months. <https://www.bloomberght.com/haziran-da-en-yuksek-reel-getiri-dibs-te-oldu-3782279>
+26. TÜİK, Real Return Rates of Financial Investment Tools, June 2026, bulletin 58221: government bonds +3.62% in 12 months. <https://veriportali.tuik.gov.tr/tr/press/58221>
 27. Merton (1969), Lifetime Portfolio Selection under Uncertainty, Review of Economics and Statistics 51(3), 247–257. <https://doi.org/10.2307/1926560>
 28. Cocco, Gomes & Maenhout (2005), Consumption and Portfolio Choice over the Life Cycle, Review of Financial Studies 18(2), 491–533. <https://ideas.repec.org/a/oup/rfinst/v18y2005i2p491-533.html>
 29. Carroll (1997), Buffer-Stock Saving and the Life Cycle/Permanent Income Hypothesis, Quarterly Journal of Economics 112(1), 1–55. <https://ideas.repec.org/a/oup/qjecon/v112y1997i1p1-55..html>

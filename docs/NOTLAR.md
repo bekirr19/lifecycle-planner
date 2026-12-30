@@ -183,7 +183,7 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
     - Bilgiler değişince örnek aile seçili kalmıyor. Grafik açıklamaları eksen yazısıyla çakışmıyor.
     - `vite.config.ts` içine `/monte-carlo` satırı eklendi.
 - **Ne değişti (backend):** Ağır uçlar artık sırayla çalışıyor (`one_at_a_time`, `api/main.py`).
-- **Ne değişti (rapor):** Kaynaklar kontrol edildi, sonuç raporun 10. bölümünde. Enflasyon beklentisi, 5510 ve maaş katsayısı artık asıl metne (katsayı için genelgenin kopyasına) bağlı. Hiçbir değer değişmedi. TÜİK sitesi buradan açılmadı; beş bülten teslimden önce elle açılmalı.
+- **Ne değişti (rapor):** Kaynaklar kontrol edildi, sonuç raporun 10. bölümünde. Enflasyon beklentisi, 5510 ve maaş katsayısı artık asıl metne (katsayı için genelgenin kopyasına) bağlı. Hiçbir değer değişmedi. TÜİK sayıları TÜİK'in kendi veri portalında tek tek doğrulandı, kaynaklar artık doğrudan bültenlere bağlı.
 - **Neden:** Hocanın 24 Aralık istekleri. Sıra için: aynı anda gelen aramalar birbirini bekletiyordu. Sihirbaz hızlı doldurulunca ekran eski ailenin sayılarında kalabiliyordu.
 - **Sonuç:** Aynı anda gelen 3 arama + 3 simülasyon 6,8 sn yerine 1,4 sn. Model sonuçları değişmedi. 108 backend, 23 arayüz testi geçiyor.
 - **Dosyalar:** `frontend/src/`, `frontend/vite.config.ts`, `api/main.py`, `tests/test_saving_and_monte_carlo.py`
