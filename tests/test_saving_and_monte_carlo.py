@@ -1,5 +1,7 @@
 """Tests for saving that changes over time (ramp, surplus) and the /monte-carlo endpoint."""
+import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 
 import numpy as np
@@ -253,3 +255,27 @@ def test_monte_carlo_edge_households(household, scenario):
     d = res.json()
     assert 3 <= len(d["sample_paths"]["paths"]) <= 10
     assert len(d["top3"]) == 3
+
+
+# ---------- Requests at the same time ----------
+def test_heavy_requests_run_one_at_a_time():
+    active, seen = [], []
+
+    @api_main.one_at_a_time
+    def work(i):
+        active.append(i)
+        time.sleep(0.01)
+        seen.append(len(active))
+        active.remove(i)
+        return i
+
+    with ThreadPoolExecutor(5) as pool:
+        assert list(pool.map(work, range(5))) == list(range(5))
+    assert seen == [1] * 5
+
+
+def test_a_failed_request_does_not_block_the_next_one():
+    assert client.post("/recommend", json={"household": {"age": 5}}).status_code == 422
+    with pytest.raises(ValueError):
+        api_main.one_at_a_time(lambda: int("x"))()
+    assert api_main.one_at_a_time(lambda: 1)() == 1

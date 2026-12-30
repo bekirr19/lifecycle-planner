@@ -173,6 +173,29 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
 
+### 30.12.2026 — Bekir — Uygulama açık temayla başlıyor
+- **Ne değişti:** Bütün sayfalar açık (light) temayla açılıyor. Önceden bilgisayarın temasına bakıyordu. Sağ üstteki tema düğmesi duruyor; seçim kaydedilmiyor.
+- **Neden:** Bekir'in isteği.
+- **Dosyalar:** `frontend/src/App.tsx`, `frontend/src/WorkspaceApp.tsx`, `frontend/src/planner/PlannerPage.tsx`
+- **PR:** #24
+- **Açık kalan / dikkat:** yok
+
+### 30.12.2026 — Bekir — Arayüz düzeltmeleri ve aynı anda gelen istekler
+- **Ne değişti (arayüz):** Son kontrolde bulunan 10 madde düzeltildi.
+    - Müşteri ekranından γ, β, λ kalktı; Research ekranında duruyorlar.
+    - Plan cümlesi bu yılın oranını yazıyor (öğretmende %4,4; önce %0 yazıyordu). Emekliye ayrı cümle var.
+    - Denklem 5 ve önizleme (`mcFallback.ts`), rampayı işe başlama yaşından hesaplıyor. "How?" penceresi artan ve artan paradan tasarrufu da adım adım gösteriyor.
+    - Maaş ihtiyacın altındaysa ya da hiçbir kural güvenlik sınırını geçmiyorsa üstte uyarı çıkıyor.
+    - Hassaslık tablosu kuralı doğru adıyla yazıyor. Yaşa göre hisse payı artık "varsayım" etiketli.
+    - Bilgiler değişince örnek aile seçili kalmıyor. Grafik açıklamaları eksen yazısıyla çakışmıyor.
+    - `vite.config.ts` içine `/monte-carlo` satırı eklendi.
+- **Ne değişti (backend):** Ağır uçlar artık sırayla çalışıyor (`one_at_a_time`, `api/main.py`).
+- **Ne değişti (rapor):** Kaynaklar kontrol edildi, sonuç raporun 10. bölümünde. Enflasyon beklentisi, 5510 ve maaş katsayısı artık asıl metne (katsayı için genelgenin kopyasına) bağlı. Hiçbir değer değişmedi. TÜİK sayıları TÜİK'in kendi veri portalında tek tek doğrulandı, kaynaklar artık doğrudan bültenlere bağlı.
+- **Neden:** Hocanın 24 Aralık istekleri. Sıra için: aynı anda gelen aramalar birbirini bekletiyordu. Sihirbaz hızlı doldurulunca ekran eski ailenin sayılarında kalabiliyordu.
+- **Sonuç:** Aynı anda gelen 3 arama + 3 simülasyon 6,8 sn yerine 1,4 sn. Model sonuçları değişmedi. 108 backend, 23 arayüz testi geçiyor.
+- **Dosyalar:** `frontend/src/`, `frontend/vite.config.ts`, `api/main.py`, `tests/test_saving_and_monte_carlo.py`
+- **PR:** #24
+
 ### 30.12.2026 — Bekir — Son kontrol ve raporda yeni bir sınır
 - **Ne değişti:** Yalnız belge. Raporun sınırlar bölümüne "çalışırken birikimden harcanmıyor" maddesi eklendi.
 - **Neden:** PR #21 + #22 birlikte son kez denendi. Maaşı ihtiyacının altında olan ama birikimi olan ailede model birikimi kullanmıyor ve her yılı açık sayıyor.

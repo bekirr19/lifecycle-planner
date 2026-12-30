@@ -8,11 +8,7 @@ import {
   yearlyToMonthly,
 } from "../format";
 import {
-  BEQUEST_MAP,
   describeProfileBadge,
-  PATIENCE_MAP,
-  RISK_MAP,
-  SAFETY_MAP,
 } from "../lib/wizardProfile";
 import {
   BequestProfile,
@@ -166,7 +162,6 @@ export function AdvisorWizard({
   onComplete,
 }: AdvisorWizardProps) {
   const [showCustomNeed, setShowCustomNeed] = useState(false);
-  const [showDerivedParams, setShowDerivedParams] = useState(false);
 
   const serviceYearsNow = Math.max(0, household.age - household.service_start_age);
   const yearsLeft = Math.max(0, household.retire_age - household.age);
@@ -694,31 +689,7 @@ export function AdvisorWizard({
                   <span className="adv-eyebrow">Your derived financial personality</span>
                   <strong>{describeProfileBadge(wizardProfile)}</strong>
                 </div>
-                <button
-                  type="button"
-                  className="lp-link-btn"
-                  onClick={() => setShowDerivedParams((v) => !v)}
-                >
-                  {showDerivedParams ? "Hide model parameters" : "How answers map to model"}
-                </button>
               </div>
-
-              {showDerivedParams && (
-                <div className="adv-derived-strip">
-                  <span>
-                    Risk aversion <code>&gamma; = {RISK_MAP[wizardProfile.risk].gamma.toFixed(1)}</code>
-                  </span>
-                  <span>
-                    Patience <code>&beta; = {PATIENCE_MAP[wizardProfile.patience].beta.toFixed(2)}</code>
-                  </span>
-                  <span>
-                    Legacy weight <code>&lambda; = {BEQUEST_MAP[wizardProfile.bequest].lambda.toFixed(1)}</code>
-                  </span>
-                  <span>
-                    Shortfall limit <code>&le; {Math.round(SAFETY_MAP[wizardProfile.safety].maxShort * 100)}%</code>
-                  </span>
-                </div>
-              )}
             </div>
           )}
 

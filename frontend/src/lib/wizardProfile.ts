@@ -131,16 +131,23 @@ export function formatSavingSchedule(
 
 /** Plain-language explanation of the recommended saving & allocation strategy for end users. */
 export function describeRulePlain(
-  rule: Pick<RecommendedRule, "saving_kind" | "saving_params" | "saving_rate" | "glide_start" | "equity_at_retirement">,
+  rule: Pick<RecommendedRule, "saving_kind" | "saving_params" | "saving_rate" | "glide_start" | "withdrawal_rate" | "equity_at_retirement">,
   age: number,
   retireAge: number
 ): string {
+  // One decimal below 10%, so a 4.4% start is not shown as 4%
+  const pct = (x: number) => `${Number((x * 100).toFixed(x < 0.1 ? 1 : 0))}%`;
   const stockNow = Math.round(Math.min(1, Math.max(0, (rule.glide_start - age) / 100)) * 100);
   const stockRet = Math.round(rule.equity_at_retirement * 100);
 
+  if (age >= retireAge) {
+    return `You are retired, so you live on your pension plus ${pct(rule.withdrawal_rate)} of your savings each year. Keep ${stockNow}% in Turkish stocks today and shift 1 point a year toward safer bonds.`;
+  }
+
   let savingPart: string;
   if (rule.saving_kind === "ramp" && rule.saving_params?.start != null && rule.saving_params?.end != null) {
-    savingPart = `Start by saving ${Math.round(rule.saving_params.start * 100)}% of pay today and gradually step up to ${Math.round(rule.saving_params.end * 100)}% as you approach age ${retireAge}`;
+    // saving_params.start is the rate of the first career year; saving_rate is this year's rate
+    savingPart = `Save ${pct(rule.saving_rate)} of pay this year and step up a little every year, to ${pct(rule.saving_params.end)} in your last working year`;
   } else if (rule.saving_kind === "surplus" && rule.saving_params?.surplus_share != null) {
     savingPart = `Save ${Math.round(rule.saving_params.surplus_share * 100)}% of what remains after essential household bills — automatically saving less in tight years and more once major expenses end`;
   } else {

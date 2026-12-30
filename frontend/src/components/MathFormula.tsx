@@ -194,7 +194,8 @@ export function StandardFormula({ id }: { id: FormulaId }) {
           caption={
             <>
               Supports constant saving (flat), age-increasing ramp saving, and buffer-stock surplus
-              saving above essential need N<sub>t</sub>. Portfolio weights always sum to 100% (w
+              saving above essential need N<sub>t</sub>. In the ramp, k<sub>t</sub> is the point
+              reached in the career: 0 in the first working year, 1 in the last. Portfolio weights always sum to 100% (w
               <sub>t</sub> in stocks, 1 &minus; w<sub>t</sub> in government bonds).
             </>
           }
@@ -207,9 +208,15 @@ export function StandardFormula({ id }: { id: FormulaId }) {
               <Sub>t</Sub>, <Var>Y</Var>
               <Sub>t</Sub>)), &nbsp;&nbsp; <Var>s</Var>
               <Sub>ramp</Sub>(<Var>t</Var>) = <Var>s</Var>
-              <Sub>0</Sub> + <Frac num={<Var>t</Var>} den={<><Var>T</Var><Sub>work</Sub> &minus; 1</>} />(<Var>s</Var>
+              <Sub>0</Sub> + <Var>k</Var>
+              <Sub>t</Sub>(<Var>s</Var>
               <Sub>1</Sub> &minus; <Var>s</Var>
-              <Sub>0</Sub>)
+              <Sub>0</Sub>), &nbsp;&nbsp; <Var>k</Var>
+              <Sub>t</Sub> ={" "}
+              <Frac
+                num={<><Var>age</Var><Sub>t</Sub> &minus; <Var>age</Var><Sub>start</Sub></>}
+                den={<><Var>age</Var><Sub>ret</Sub> &minus; 1 &minus; <Var>age</Var><Sub>start</Sub></>}
+              />
             </div>
             <div>
               Surplus (buffer-stock) saving: &nbsp; <Var>S</Var>

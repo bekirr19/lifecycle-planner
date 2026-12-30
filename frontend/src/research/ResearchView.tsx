@@ -886,7 +886,7 @@ export function ResearchView({
                             {row.change && <div className="rw-sens-sub">{row.change}</div>}
                           </td>
                           <td>
-                            Save {Math.round(row.saving_rate * 100)}%, {formatGlide(row.glide_start)}
+                            {formatSavingSchedule(row.saving_kind, row.saving_params, row.saving_rate)}, {formatGlide(row.glide_start)}
                           </td>
                           <td>{Math.round(row.stock_share * 100)}%</td>
                           <td>{formatYearlyMoney(Math.abs(row.save))}</td>

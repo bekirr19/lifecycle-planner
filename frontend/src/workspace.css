@@ -2099,6 +2099,8 @@ body.lp-body {
 }
 
 .rw-rail .lp-tab {
+  height: auto;
+  min-height: 30px;
   font-size: 11.8px;
   padding: 6px 8px;
   white-space: normal;

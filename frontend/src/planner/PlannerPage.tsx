@@ -46,11 +46,6 @@ function fmtK(k: number): string {
   return `${Math.round(k).toLocaleString("en-US")}k TL`;
 }
 
-function readTheme(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-}
-
 interface NumFieldProps {
   label: string;
   value: number;
@@ -85,7 +80,7 @@ function NumField({ label, value, onChange, suffix, step = 1, min = 0, max, hint
 }
 
 export function PlannerPage() {
-  const [dark, setDark] = useState<boolean>(readTheme);
+  const [dark, setDark] = useState<boolean>(false); // light by default
   const [examples, setExamples] = useState<ExampleHousehold[]>([FALLBACK_EXAMPLE]);
   const [presetKey, setPresetKey] = useState<string>("teacher");
   const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);

@@ -10,6 +10,7 @@ import {
 } from "./api";
 import { ExplainDrawer } from "./components/ExplainDrawer";
 import { ExplainTopicId, ResearchSectionId } from "./explainTopics";
+import { householdsMatch } from "./format";
 import {
   modelToWizardProfile,
   wizardProfileToModel,
@@ -41,11 +42,6 @@ const INITIAL_CUSTOM_RULE: CustomRuleParams = {
   withdrawal_rate: 0.05,
 };
 
-function readTheme(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-}
-
 function cleanOverrides(ov: ModelOverrides): ModelOverrides | undefined {
   const out: ModelOverrides = {};
   if (ov.market && Object.keys(ov.market).length > 0) out.market = ov.market;
@@ -60,7 +56,7 @@ interface WorkspaceAppProps {
 }
 
 export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
-  const [dark, setDark] = useState<boolean>(readTheme);
+  const [dark, setDark] = useState<boolean>(false); // light by default
   const [examples, setExamples] = useState<ExampleHousehold[]>([FALLBACK_EXAMPLE]);
   const [presetKey, setPresetKey] = useState<string>("teacher");
   const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);
@@ -332,7 +328,13 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
     onChangeMode("research");
   }
 
-  const activePreset = examples.find((e) => e.key === presetKey);
+  // An example counts as selected only while its values are unchanged
+  const activePreset = examples.find(
+    (e) =>
+      e.key === presetKey &&
+      householdsMatch(household, e.household) &&
+      (!e.pay_scenario || e.pay_scenario === payScenario)
+  );
   const presetName = activePreset?.name ?? "Custom household";
 
   return (
@@ -400,7 +402,7 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
         <AdvisorExperience
           dark={dark}
           examples={examples}
-          presetKey={presetKey}
+          presetKey={activePreset?.key ?? ""}
           household={household}
           payScenario={payScenario}
           wizardProfile={wizardProfile}
@@ -420,7 +422,7 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
         <ResearchView
           dark={dark}
           examples={examples}
-          presetKey={presetKey}
+          presetKey={activePreset?.key ?? ""}
           household={household}
           presetName={presetName}
           payScenario={payScenario}
