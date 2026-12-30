@@ -2,7 +2,7 @@
 
 Bu dosya Bekir ile Ömer'in ortak defteri. Neler konuşuldu, hangi kararlar alındı, kim neyi değiştirdi, hepsi burada. Kodda bir değişiklik yapan herkes, PR'ını açmadan önce en alttaki **Çalışma günlüğü** bölümüne bir kayıt ekler (şablon aşağıda).
 
-Son güncelleme: 30 Aralık 2026 (Bekir, son kontrol). Değişikliklerin adım adım anlatımı: [DEGISIKLIKLER.md](DEGISIKLIKLER.md)
+Son güncelleme: 30 Aralık 2026 (Ömer, 6 adımlı sade Customer Wizard, tıklanabilir Spaghetti Path Drawer ve How It Works hikâyesi). Değişikliklerin adım adım anlatımı: [DEGISIKLIKLER.md](DEGISIKLIKLER.md)
 
 ---
 
@@ -172,6 +172,16 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **PR:** #...
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
+
+### 30.12.2026 — Ömer — 6 adımlı son kullanıcı Wizard'ı, tıklanabilir Monte Carlo Path Drawer ve How It Works hikâyesi
+- **Ne değişti:**
+    - **Customer Advisor Wizard (`AdvisorWizard.tsx`, `advisor.css`):** 3 uzun ve yoğun ekran yerine her adımı tek ekrana sığan **6 sakin mikro adım** (`1. Career → 2. Timeline → 3. Income → 4. Home → 5. Risk → 6. Safety`), ikonlu kartlar, 3 renkli canlı yaşam çizelgesi, tek tık çocuk pill'leri ve `Just me / Me + partner` seçici eklendi. Tüm parasal alanlar `k TL` yerine gerçek `TL` (`86,750 TL / mo`) ile yazılır hale getirildi; serbest yazma/silme sırasında yuvarlama/imleç sıçramasını önleyen `TLNumberInput` ve `IntDraftInput` bileşenleri eklendi. Plan ekranındaki üst profil pill'leri 4 adıma (`Career`, `Income`, `Home`, `Style`) bağlandı.
+    - **Tıklanabilir Spaghetti Plot + Path Detail Drawer (`PlotlyChart.tsx`, `MonteCarloTab.tsx`, `PathDetailDrawer.tsx`):** `PlotlyChart`'a `plotly_click` desteği eklendi. Spaghetti grafiğindeki herhangi bir patika çizgisine doğrudan tıklayınca sağdan **Path Detail Drawer** açılıyor; çalışan `#1 Winner` strateji satırı, `Min/p5/Median/p95/Max` hızlı geçişi, 4 teşhis KPI'ı (`At 65`, `End at 90`, `Path avg BIST`, `Worst crash year`), 2 senkron mini grafik (*Path Wealth vs. Median* ve *Yıllık BIST Getirileri*), tıklanan yaşa odaklanan bütçe denklemi kanıtı ve 56 yıllık tablo gösteriliyor.
+    - **Research Workbench sadeleştirmesi & Step 3 netleştirmesi (`ResearchView.tsx`, `SimulationStoryTab.tsx`, `TopPoliciesTab.tsx`, `wizardProfile.ts`):** Tam genişlikli sol parametre raylı akademik görünüm korunarak **`How It Works`** 4 adımlı simülasyon hikâyesi eklendi; `Monte Carlo Lab` sekmesindeki 56 satırlık tablo kalabalığı yan drawer'a taşındı; `Theory & Calibration` 3 ayrı alt görünüme ayrıldı. `top3` nesnesinde üst seviye `saving_rate` olmadığında çıkan `NaN%` hatası giderildi; ramp kuralları artık gizemli `0% → 15%` yerine **`4.4% now → 15% at 64`** (*Career ramp 0% at age 23 → 15% at 64*) şeklinde, Top 3 lejandları da hisse glide payı dahil (`#1` düz kalın, `#2` kesikli) çiziliyor.
+- **Neden:** Son kullanıcı Wizard'ının daha sade ve yazımı rahat olması, araştırmacının simülasyon sürecini adım adım izleyebilmesi ve Spaghetti grafiğinde herhangi bir geleceğe tıklayıp yıl yıl detayını görebilmesi.
+- **Dosyalar:** `frontend/src/advisor/AdvisorWizard.tsx`, `frontend/src/advisor/AdvisorPlanView.tsx`, `frontend/src/advisor/advisor.css`, `frontend/src/components/PlotlyChart.tsx`, `frontend/src/plotly.d.ts`, `frontend/src/types.ts`, `frontend/src/lib/wizardProfile.ts`, `frontend/src/lib/wizardProfile.test.ts`, `frontend/src/research/PathDetailDrawer.tsx`, `frontend/src/research/SimulationStoryTab.tsx`, `frontend/src/research/MonteCarloTab.tsx`, `frontend/src/research/TopPoliciesTab.tsx`, `frontend/src/research/ResearchView.tsx`, `frontend/src/workspace.css`, `docs/NOTLAR.md`
+- **PR:** (açılacak)
+- **Açık kalan / dikkat:** Yalnızca `frontend/` ve `docs/NOTLAR.md` değişti (`lifecycle_sim/` ve `api/main.py` dokunulmadı). `108 pytest + 23 vitest` geçti, `frontend/dist` derlendi.
 
 ### 30.12.2026 — Bekir — Uygulama açık temayla başlıyor
 - **Ne değişti:** Bütün sayfalar açık (light) temayla açılıyor. Önceden bilgisayarın temasına bakıyordu. Sağ üstteki tema düğmesi duruyor; seçim kaydedilmiyor.

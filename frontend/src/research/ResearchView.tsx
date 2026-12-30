@@ -37,6 +37,8 @@ import {
   WizardProfile,
 } from "../types";
 import { MonteCarloTab } from "./MonteCarloTab";
+import { PathDetailDrawer } from "./PathDetailDrawer";
+import { SimulationStoryTab } from "./SimulationStoryTab";
 import { TopPoliciesTab } from "./TopPoliciesTab";
 
 interface ResearchViewProps {
@@ -73,17 +75,16 @@ interface ResearchViewProps {
   onSwitchToPlanner: () => void;
 }
 
-type ResearchTab = "mc" | "top3" | "formulas" | "calibration";
+type ResearchTab = "story" | "mc" | "top3" | "theory";
 type ControlGroup = "prefs" | "income" | "markets";
+type TheorySubTab = "sensitivity" | "formulas" | "sources";
 
-interface QuickExperiment {
+const QUICK_EXPERIMENTS: {
   id: string;
   label: string;
   overrides: ModelOverrides;
   maxShortShare: number;
-}
-
-const QUICK_EXPERIMENTS: QuickExperiment[] = [
+}[] = [
   { id: "default", label: "Baseline", overrides: {}, maxShortShare: DEFAULT_MAX_SHORT_SHARE },
   { id: "beta99", label: "Patient (β=0.99)", overrides: { score: { beta: 0.99 } }, maxShortShare: DEFAULT_MAX_SHORT_SHARE },
   { id: "gamma5", label: "Cautious (γ=5)", overrides: { score: { gamma: 5.0 } }, maxShortShare: DEFAULT_MAX_SHORT_SHARE },
@@ -135,27 +136,38 @@ export function ResearchView({
   onResetOverrides,
   onSwitchToPlanner,
 }: ResearchViewProps) {
-  const [tab, setTab] = useState<ResearchTab>("mc");
+  const [tab, setTab] = useState<ResearchTab>("story");
   const [controlGroup, setControlGroup] = useState<ControlGroup>("prefs");
+  const [theorySub, setTheorySub] = useState<TheorySubTab>("sensitivity");
   const [sourceFilter, setSourceFilter] = useState<SourceKind | "all">("all");
   const [expandedSourceItem, setExpandedSourceItem] = useState<string | null>(null);
   const [showMcPopover, setShowMcPopover] = useState(false);
 
-  // Lazy-loaded one-at-a-time sensitivity analysis from POST /sensitivity
+  // Unified slide-over Path Detail Drawer shared by both How It Works & Monte Carlo Lab
+  const [pathDrawerOpen, setPathDrawerOpen] = useState(false);
+  const [drawerAge, setDrawerAge] = useState<number | null>(null);
+
   const [sensitivityRows, setSensitivityRows] = useState<SensitivityRow[] | null>(null);
   const [sensLoading, setSensLoading] = useState(false);
 
   useEffect(() => {
     if (!targetSection) return;
     if (targetSection === "optimization") setTab("top3");
-    else if (targetSection === "formulas" || targetSection === "theory") setTab("formulas");
-    else if (targetSection === "rules-provenance") setTab("calibration");
-    else setTab("mc");
+    else if (targetSection === "ledger") setTab("mc");
+    else if (targetSection === "formulas" || targetSection === "theory") {
+      setTab("theory");
+      setTheorySub("formulas");
+    } else if (targetSection === "rules-provenance") {
+      setTab("theory");
+      setTheorySub("sources");
+    } else {
+      setTab("story");
+    }
     onClearTargetSection();
   }, [targetSection, onClearTargetSection]);
 
   useEffect(() => {
-    if (tab !== "calibration") return;
+    if (tab !== "theory" || theorySub !== "sensitivity") return;
     const controller = new AbortController();
     setSensLoading(true);
     fetchSensitivity(
@@ -176,7 +188,7 @@ export function ResearchView({
         setSensLoading(false);
       });
     return () => controller.abort();
-  }, [tab, household, payScenario, seed, nPaths]);
+  }, [tab, theorySub, household, payScenario, seed, nPaths]);
 
   const market = rec?.market ?? sim?.market ?? DEFAULT_MARKET;
   const scoreCfg = rec?.score_config ?? sim?.score_config ?? DEFAULT_SCORE_CONFIG;
@@ -252,7 +264,6 @@ export function ResearchView({
     [governanceRows, sourceFilter]
   );
 
-  // Merton vs Human Capital (CGM) vs Our Rule chart for Tab 3 (Formulas & Theory)
   const theoryChart = useMemo(() => {
     const rb = rec?.bands;
     if (!rb?.equity_weight || !sim) return null;
@@ -324,15 +335,15 @@ export function ResearchView({
     }
 
     const layout: PlotlyLayout = {
-      height: 310,
-      margin: { l: 54, r: 16, t: 16, b: 64 },
+      height: 300,
+      margin: { l: 54, r: 16, t: 34, b: 46 },
       paper_bgcolor: "rgba(0,0,0,0)",
       plot_bgcolor: "rgba(0,0,0,0)",
       font: { family: "Inter, system-ui, sans-serif", color: ink, size: 12 },
       hovermode: "x unified",
       hoverlabel: { bgcolor: hoverBg, bordercolor: hoverBorder, font: { color: ink, size: 12 } },
       showlegend: true,
-      legend: { orientation: "h", x: 0, y: -0.24, xanchor: "left", yanchor: "top", font: { size: 11 } },
+      legend: { orientation: "h", x: 0, y: 1.03, xanchor: "left", yanchor: "bottom", font: { size: 11 } },
       xaxis: {
         title: { text: "Age", font: { size: 11.5, color: muted } },
         gridcolor: "rgba(0,0,0,0)",
@@ -363,6 +374,11 @@ export function ResearchView({
   }
   function drawNewSeed() {
     onChangeSeed(((seed * 1103515245 + 12345) >>> 0) % 100000);
+  }
+  function handleOpenPathInspector(pathIdx: number, age?: number | null) {
+    onSelectPath(pathIdx);
+    setDrawerAge(age ?? household.retire_age);
+    setPathDrawerOpen(true);
   }
 
   const p = rec?.this_year;
@@ -412,12 +428,7 @@ export function ResearchView({
               ["Profile / growth", payActive.path === "public" ? "Aktuğ (2017/2021)" : `${(payActive.real_growth * 100).toFixed(1)}%/yr`],
               ["Shock vol σ_Y", `${(payActive.shock_vol * 100).toFixed(1)}%`],
             ],
-      why:
-        payActive.path === "teacher"
-          ? "Turkish Law 657 grades/steps (9/1 → 1/4, +1 bonus step / 8 yrs), Law 7417 additional indicators, and Specialist (10y) / Head teacher (20y) allowances."
-          : payActive.path === "clerk"
-            ? "Law 657 grade/step pay paths for both clerk and nurse partners using July–Dec 2026 published tables."
-            : "Empirical public-sector graduate curve (Aktuğ 2017/2021) or constant real growth scenario.",
+      why: "Models Turkish Law 657 grade/step progression + Uzman/Başöğretmen titles (or Aktuğ public-sector graduate age profile).",
     },
     {
       id: "returns",
@@ -435,7 +446,7 @@ export function ResearchView({
         ["Career avg", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.average_pay)}/yr` : "—"],
         ["Est. 5510 pension", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.pension)}/yr (${formatPct(effectivePensionPct)})` : formatPct(effectivePensionPct)],
       ],
-      why: "Law 5510 grants 2% per service year up to 90%, applied to 70% pensionable share of career-average net pay including lower past grades.",
+      why: "Law 5510 grants 2% per service year up to 90%, applied to 70% pensionable share of career-average net pay.",
     },
     {
       id: "policy",
@@ -444,7 +455,7 @@ export function ResearchView({
         ["Need guard N₀", `${formatYearlyMoney(totalNeed)}/yr`],
         ["Allocation glide", r ? `${formatGlide(r.glide_start)} → ${Math.round(r.equity_at_retirement * 100)}% at ${household.retire_age}` : "—"],
       ],
-      why: "Supports flat saving, age-increasing ramp saving (Modigliani lifecycle), and buffer-stock surplus saving above essential need (Carroll / Deaton).",
+      why: "Compares flat, career-ramp, and buffer-stock surplus saving families paired with age-declining stock glide paths.",
     },
     {
       id: "crra",
@@ -453,22 +464,22 @@ export function ResearchView({
         ["Fresh CRRA CE", recSum?.draft_ce ? `${formatYearlyMoney(recSum.draft_ce)}/yr` : "—"],
         ["Raw score U", recSum?.draft_score !== undefined ? recSum.draft_score.toFixed(3) : "—"],
       ],
-      why: "CRRA penalizes downside spending drops sharply; Certainty Equivalent (CE) expresses lifetime utility as a readable constant annual TL spending level.",
+      why: "CRRA penalizes downside spending drops sharply; Certainty Equivalent (CE) translates utility into readable annual TL.",
     },
     {
       id: "grid",
       values: [
-        ["Candidate pool", `${rec?.search.n_candidates ?? 35} rules · ${rec?.search.n_feasible ?? 0} feasible`],
+        ["Candidate pool", `${rec?.search.n_candidates ?? 80} rules · ${rec?.search.n_feasible ?? 0} feasible`],
         ["Shortfall cap p_max", formatPct(maxShortShare)],
         ["Search → Fresh seed", `${rec?.search.search_seed ?? seed} → ${rec?.search.fresh_seed ?? seed + 1000003}`],
       ],
-      why: "All candidates face identical shocks (common random numbers) to prevent search noise; the selected winner is re-evaluated on unseen fresh futures to eliminate selection bias.",
+      why: "All candidates face identical shocks (common random numbers); the selected winner is re-evaluated on unseen fresh futures.",
     },
   ];
 
   return (
     <main className="rw-shell">
-      {/* ==================== LEFT CONTROL RAIL ==================== */}
+      {/* ==================== LIVE LEFT CONTROL RAIL ==================== */}
       <aside className="rw-rail" aria-label="Model controls">
         <div className="rw-rail-sec">
           <div className="rw-rail-row">
@@ -534,7 +545,6 @@ export function ResearchView({
           </div>
         </div>
 
-        {/* Categorized Parameter Sliders */}
         <div className="rw-rail-sec rw-rail-grow">
           <span className="rw-eyebrow">Parameters</span>
           <div className="rw-cat-tabs" role="tablist" aria-label="Parameter group">
@@ -653,7 +663,6 @@ export function ResearchView({
           )}
         </div>
 
-        {/* Compact Monte Carlo Seed Footer */}
         <div className="rw-rail-foot">
           <div className="rw-rail-row">
             <span className="rw-mc-summary">
@@ -686,15 +695,15 @@ export function ResearchView({
         </div>
       </aside>
 
-      {/* ==================== RIGHT WORKSPACE ==================== */}
+      {/* ==================== RIGHT ACADEMIC WORKSPACE ==================== */}
       <section className="rw-main">
-        {/* Live 4-Metric Output Strip */}
+        {/* Live 4-KPI Output Strip */}
         <div className={`rw-kpi-bar ${recLoading || loading ? "is-loading" : ""}`}>
           <div className="rw-kpi-item">
             <span className="rw-kpi-lbl">Save this year</span>
             <div className="rw-kpi-row">
               <strong>{p ? formatYearlyMoney(Math.abs(p.save)) : "—"}</strong>
-              <span className="rw-kpi-unit">{p ? `${Math.round(Math.abs(p.saving_rate_used) * 100)}%` : ""}</span>
+              <span className="rw-kpi-unit">{p ? formatPct(Math.abs(p.saving_rate_used)) : ""}</span>
               {saveDelta && <span className="rw-delta">{saveDelta}</span>}
             </div>
           </div>
@@ -726,14 +735,14 @@ export function ResearchView({
           </div>
         </div>
 
-        {/* Clean 4-Tab Bar (Process-First Academic Workbench) */}
+        {/* Clean 4-Tab Workbench Navigation */}
         <nav className="rw-tabs" role="tablist" aria-label="Research workbench views">
           {(
             [
-              ["mc", "Monte Carlo Engine"],
+              ["story", "How It Works"],
+              ["mc", "Monte Carlo Lab"],
               ["top3", "Top 3 & Policy Search"],
-              ["formulas", "Formulas & Theory"],
-              ["calibration", "Calibration & Sensitivity"],
+              ["theory", "Theory & Calibration"],
             ] as [ResearchTab, string][]
           ).map(([id, label]) => (
             <button
@@ -749,7 +758,27 @@ export function ResearchView({
           ))}
         </nav>
 
-        {/* ==================== TAB 1: MONTE CARLO ENGINE ==================== */}
+        {/* TAB 1: HOW IT WORKS (4-STEP INTERACTIVE SIMULATION STORY) */}
+        {tab === "story" && (
+          <SimulationStoryTab
+            dark={dark}
+            household={household}
+            market={market}
+            payActive={payActive}
+            scoreCfg={scoreCfg}
+            seed={seed}
+            nPaths={nPaths}
+            maxShortShare={maxShortShare}
+            titlesEnabled={titlesEnabled}
+            rec={rec}
+            mc={mc}
+            onChangeSeed={onChangeSeed}
+            onInspectPath={handleOpenPathInspector}
+            onJumpToTab={setTab}
+          />
+        )}
+
+        {/* TAB 2: MONTE CARLO LAB (SPAGHETTI + HISTOGRAMS + PATH INSPECTOR) */}
         {tab === "mc" && (
           <MonteCarloTab
             dark={dark}
@@ -757,21 +786,16 @@ export function ResearchView({
             presetName={presetName}
             market={market}
             payActive={payActive}
-            scoreCfg={scoreCfg}
-            seed={seed}
             nPaths={nPaths}
-            maxShortShare={maxShortShare}
             hasOverrides={hasOverrides}
             rec={rec}
             baselineRec={baselineRec}
             mc={mc}
-            mcLoading={mcLoading}
-            selectedPath={selectedPath}
-            onSelectPath={onSelectPath}
+            onInspectPath={handleOpenPathInspector}
           />
         )}
 
-        {/* ==================== TAB 2: TOP 3 TRAJECTORIES & POLICY SEARCH ==================== */}
+        {/* TAB 3: TOP 3 & POLICY SEARCH */}
         {tab === "top3" && (
           <TopPoliciesTab
             dark={dark}
@@ -785,201 +809,212 @@ export function ResearchView({
           />
         )}
 
-        {/* ==================== TAB 3: FORMULAS & THEORY ==================== */}
-        {tab === "formulas" && (
+        {/* TAB 4: THEORY & CALIBRATION (CLEAN 3-WAY SWITCH — ZERO WALLS!) */}
+        {tab === "theory" && (
           <div className="rw-body rw-stack">
-            {/* Merton vs Human Capital (CGM) Interactive Benchmark */}
-            <div className="rw-subsec">
-              <div className="rw-bar-meta">
-                <span className="rw-eyebrow">
-                  Theoretical equity benchmark: Merton (1969) vs. Human Capital (CGM 2005 intuition) vs. Our Rule
+            <div className="rs-chart-controls">
+              <div className="lp-mini-toggle" role="tablist" aria-label="Academic reference focus">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={theorySub === "sensitivity"}
+                  aria-pressed={theorySub === "sensitivity"}
+                  onClick={() => setTheorySub("sensitivity")}
+                >
+                  Sensitivity Stress Tests
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={theorySub === "formulas"}
+                  aria-pressed={theorySub === "formulas"}
+                  onClick={() => setTheorySub("formulas")}
+                >
+                  Equations (1–7) &amp; Merton / CGM
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={theorySub === "sources"}
+                  aria-pressed={theorySub === "sources"}
+                  onClick={() => setTheorySub("sources")}
+                >
+                  Calibration &amp; Sources
+                </button>
+              </div>
+            </div>
+
+            {theorySub === "sensitivity" && (
+              <div className="rw-stack">
+                <span className="rw-chart-meta">
+                  One-at-a-time perturbations around baseline defaults (γ=2, β=0.97) · live Python /sensitivity
+                  {sensLoading ? " · Computing…" : ""}
                 </span>
-                {rec?.theory_shares && (
-                  <span className="rw-chart-meta">
-                    Merton w* = {Math.round(Math.min(1, Math.max(0, rec.theory_shares.merton)) * 100)}% at γ = {scoreCfg.gamma.toFixed(1)}
-                  </span>
+                {sensitivityRows ? (
+                  <div className="lp-table-wrap">
+                    <table className="lp-table rw-clean-table">
+                      <thead>
+                        <tr>
+                          <th>Assumption Changed</th>
+                          <th>Recommended Rule</th>
+                          <th>Stock Now</th>
+                          <th>Save / yr</th>
+                          <th>Median @ {household.retire_age}</th>
+                          <th>Shortfall</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sensitivityRows.map((row, idx) => (
+                          <tr key={`${row.group}-${idx}`} className={row.group === "base" ? "is-active" : undefined}>
+                            <td>
+                              <strong>{row.label}</strong>
+                              {row.change && <div className="rw-sens-sub">{row.change}</div>}
+                            </td>
+                            <td>
+                              {formatSavingSchedule(row.saving_kind, row.saving_params, row.saving_rate)},{" "}
+                              {formatGlide(row.glide_start)}
+                            </td>
+                            <td>{Math.round(row.stock_share * 100)}%</td>
+                            <td>{formatYearlyMoney(Math.abs(row.save))}</td>
+                            <td>{formatMoney(row.wealth_at_retirement)}</td>
+                            <td>{formatPct(row.share_short)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="lp-skeleton" />
                 )}
               </div>
-              {theoryChart ? (
-                <PlotlyChart
-                  data={theoryChart.data}
-                  layout={theoryChart.layout}
-                  ariaLabel="Merton and human capital stock share comparison"
-                />
-              ) : (
-                <div className="lp-skeleton" />
-              )}
+            )}
 
-              <div className="rw-lineage">
-                <div className="rw-lin-row">
-                  <strong>Merton (1969)</strong>
-                  <span>Two-asset CRRA benchmark &rarr; constant risky share <i className="rs-inline-math">w* = (&mu; &minus; r)/(&gamma;&sigma;&sup2;)</i>.</span>
-                </div>
-                <div className="rw-lin-row">
-                  <strong>Cocco, Gomes &amp; Maenhout (2005)</strong>
-                  <span>Adds bond-like labor income + pension &rarr; high equity share when young, de-risking toward retirement.</span>
-                </div>
-                <div className="rw-lin-row">
-                  <strong>Our bounded optimizer</strong>
-                  <span>Evaluates parametric saving (flat, ramp, surplus) &times; glide-path rules on common random numbers + fresh-path validation.</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Clean Equation Specification Sheet */}
-            <div className="rw-formula-list">
-              {formulaRows.map((row) => (
-                <div key={row.id} className="rw-formula-row">
-                  <div className="rw-formula-left">
-                    <StandardFormula id={row.id} />
+            {theorySub === "formulas" && (
+              <div className="rw-stack">
+                <div className="rw-subsec">
+                  <div className="rw-bar-meta">
+                    <span className="rw-eyebrow">
+                      Theoretical equity benchmark: Merton (1969) vs. Human Capital (CGM 2005) vs. Our Rule
+                    </span>
+                    {rec?.theory_shares && (
+                      <span className="rw-chart-meta">
+                        Merton w* = {Math.round(Math.min(1, Math.max(0, rec.theory_shares.merton)) * 100)}% at γ = {scoreCfg.gamma.toFixed(1)}
+                      </span>
+                    )}
                   </div>
-                  <div className="rw-formula-right">
-                    <dl className="rw-kv-list">
-                      {row.values.map(([k, v]) => (
-                        <div key={k}>
-                          <dt>{k}</dt>
-                          <dd>{v}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                    <details className="rw-why">
-                      <summary>Why this specification?</summary>
-                      <p>{row.why}</p>
-                    </details>
-                  </div>
+                  {theoryChart ? (
+                    <PlotlyChart data={theoryChart.data} layout={theoryChart.layout} ariaLabel="Merton vs CGM stock share" />
+                  ) : (
+                    <div className="lp-skeleton" />
+                  )}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
 
-        {/* ==================== TAB 4: CALIBRATION & SENSITIVITY (REPORT-ALIGNED) ==================== */}
-        {tab === "calibration" && (
-          <div className="rw-body rw-stack">
-            {/* Live One-at-a-Time Sensitivity Table */}
-            <div className="rw-subsec">
-              <div className="rw-bar-meta">
-                <span className="rw-eyebrow">
-                  One-at-a-time sensitivity around baseline defaults (γ=2, β=0.97) · live Python /sensitivity
-                </span>
-                {sensLoading && <span className="rw-chart-meta">Computing stress tests…</span>}
-              </div>
-
-              {sensitivityRows ? (
-                <div className="lp-table-wrap">
-                  <table className="lp-table rw-clean-table">
-                    <thead>
-                      <tr>
-                        <th>Assumption Changed</th>
-                        <th>Recommended Rule</th>
-                        <th>Stock Now</th>
-                        <th>Save / yr</th>
-                        <th>Median @ {household.retire_age}</th>
-                        <th>Shortfall</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sensitivityRows.map((row, idx) => (
-                        <tr key={`${row.group}-${idx}`} className={row.group === "base" ? "is-active" : undefined}>
-                          <td>
-                            <strong>{row.label}</strong>
-                            {row.change && <div className="rw-sens-sub">{row.change}</div>}
-                          </td>
-                          <td>
-                            {formatSavingSchedule(row.saving_kind, row.saving_params, row.saving_rate)}, {formatGlide(row.glide_start)}
-                          </td>
-                          <td>{Math.round(row.stock_share * 100)}%</td>
-                          <td>{formatYearlyMoney(Math.abs(row.save))}</td>
-                          <td>{formatMoney(row.wealth_at_retirement)}</td>
-                          <td>{formatPct(row.share_short)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="lp-skeleton" />
-              )}
-            </div>
-
-            {/* Report-Ready Calibration & Provenance Matrix */}
-            <div className="rw-subsec">
-              <div className="rw-bar-meta">
-                <span className="rw-eyebrow">Report calibration &amp; provenance &mdash; click any row for rationale &amp; limits</span>
-                <div className="lp-mini-toggle" role="group" aria-label="Filter sources">
-                  {(["all", "published", "design", "review"] as const).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      aria-pressed={sourceFilter === k}
-                      onClick={() => setSourceFilter(k)}
-                    >
-                      {k === "all" ? "All" : SOURCE_BADGE_LABELS[k]}
-                    </button>
+                <div className="rw-formula-list">
+                  {formulaRows.map((row) => (
+                    <div key={row.id} className="rw-formula-row">
+                      <div className="rw-formula-left">
+                        <StandardFormula id={row.id} />
+                      </div>
+                      <div className="rw-formula-right">
+                        <dl className="rw-kv-list">
+                          {row.values.map(([k, v]) => (
+                            <div key={k}>
+                              <dt>{k}</dt>
+                              <dd>{v}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <details className="rw-why">
+                          <summary>Why this specification?</summary>
+                          <p>{row.why}</p>
+                        </details>
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
+            )}
 
-              <div className="lp-table-wrap">
-                <table className="lp-table rw-source-table">
-                  <thead>
-                    <tr>
-                      <th>Rule / Parameter</th>
-                      <th>Value</th>
-                      <th>Origin</th>
-                      <th>Basis</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredGovernance.map((row) => {
-                      const open = expandedSourceItem === row.item;
-                      return (
-                        <tr
-                          key={row.item}
-                          className={open ? "is-active" : undefined}
-                          onClick={() => setExpandedSourceItem(open ? null : row.item)}
-                        >
-                          <td>
-                            <strong>{row.item}</strong>
-                            {open && (
-                              <div className="rw-row-detail">
-                                <div><strong>Rationale:</strong> {row.rationale}</div>
-                                <div><strong>Limit:</strong> {row.limitation}</div>
-                                {row.links && (
-                                  <div className="rs-links">
-                                    {row.links.map((l) => (
-                                      <a
-                                        key={l.href}
-                                        href={l.href}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onClick={(e) => e.stopPropagation()}
-                                      >
-                                        {l.label} &#8599;
-                                      </a>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </td>
-                          <td className="rs-mono-cell">{row.value}</td>
-                          <td>
-                            <span className={`lp-tag lp-tag-${row.source}`}>
-                              {SOURCE_BADGE_LABELS[row.source]}
-                            </span>
-                          </td>
-                          <td className="lp-muted-cell">{row.whoDecided}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+            {theorySub === "sources" && (
+              <div className="rw-stack">
+                <div className="rw-bar-meta">
+                  <span className="rw-eyebrow">Report calibration &amp; provenance &mdash; click any row for rationale &amp; official links</span>
+                  <div className="lp-mini-toggle" role="group" aria-label="Filter sources">
+                    {(["all", "published", "design", "review"] as const).map((k) => (
+                      <button key={k} type="button" aria-pressed={sourceFilter === k} onClick={() => setSourceFilter(k)}>
+                        {k === "all" ? "All" : SOURCE_BADGE_LABELS[k]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="lp-table-wrap">
+                  <table className="lp-table rw-source-table">
+                    <thead>
+                      <tr>
+                        <th>Rule / Parameter</th>
+                        <th>Value</th>
+                        <th>Origin</th>
+                        <th>Basis</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredGovernance.map((row) => {
+                        const open = expandedSourceItem === row.item;
+                        return (
+                          <tr key={row.item} className={open ? "is-active" : undefined} onClick={() => setExpandedSourceItem(open ? null : row.item)}>
+                            <td>
+                              <strong>{row.item}</strong>
+                              {open && (
+                                <div className="rw-row-detail">
+                                  <div><strong>Rationale:</strong> {row.rationale}</div>
+                                  <div><strong>Limit:</strong> {row.limitation}</div>
+                                  {row.links && (
+                                    <div className="rs-links">
+                                      {row.links.map((l) => (
+                                        <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                                          {l.label} &#8599;
+                                        </a>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                            <td className="rs-mono-cell">{row.value}</td>
+                            <td>
+                              <span className={`lp-tag lp-tag-${row.source}`}>
+                                {SOURCE_BADGE_LABELS[row.source]}
+                              </span>
+                            </td>
+                            <td className="lp-muted-cell">{row.whoDecided}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </section>
+
+      {/* Slide-Over Single-Path Inspector shared by How It Works & Monte Carlo Lab */}
+      <PathDetailDrawer
+        open={pathDrawerOpen}
+        dark={dark}
+        household={household}
+        market={market}
+        nPaths={nPaths}
+        rec={rec}
+        mc={mc}
+        mcLoading={mcLoading}
+        requestedPath={selectedPath}
+        focusedAge={drawerAge}
+        onChangeFocusedAge={setDrawerAge}
+        onSelectPath={onSelectPath}
+        onClose={() => setPathDrawerOpen(false)}
+      />
     </main>
   );
 }

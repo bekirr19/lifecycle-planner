@@ -4,7 +4,7 @@ import { PlotlyChart } from "../components/PlotlyChart";
 import { formatGlide, formatMoney, formatPct, formatPerMonth, formatYearlyMoney } from "../format";
 import {
   deriveSavingRateByAge,
-  formatSavingSchedule,
+  describeSavingScheduleLive,
   savingKindLabel,
 } from "../lib/wizardProfile";
 import {
@@ -122,6 +122,9 @@ export function TopPoliciesTab({
         title: { text: "Age", font: { size: 11.5, color: muted } },
         gridcolor: "rgba(0,0,0,0)",
         tickfont: { color: muted },
+        ticks: "outside",
+        ticklen: 5,
+        tickcolor: "rgba(0,0,0,0)",
       },
       yaxis: {
         ticksuffix: yTick,
@@ -129,6 +132,9 @@ export function TopPoliciesTab({
         gridcolor: grid,
         zerolinecolor: grid,
         tickfont: { color: muted },
+        ticks: "outside",
+        ticklen: 5,
+        tickcolor: "rgba(0,0,0,0)",
       },
       ...retireMark,
     });
@@ -138,7 +144,13 @@ export function TopPoliciesTab({
     if (metric === "wealth") {
       top3.forEach((item, idx) => {
         const c = colors[idx] ?? colors[0];
-        const shortLabel = `#${item.rank} ${formatSavingSchedule(item.saving_kind, item.saving_params, item.saving_rate)} · ${formatGlide(item.glide_start)}`;
+        const sched = describeSavingScheduleLive(
+          item.saving_kind,
+          item.saving_params,
+          item.bands.saving_rate_by_age?.[0] ?? item.saving_rate,
+          household
+        );
+        const shortLabel = `#${item.rank} ${sched.compact} · ${formatGlide(item.glide_start)}`;
         traces.push({
           type: "scatter",
           mode: "lines",
@@ -210,19 +222,29 @@ export function TopPoliciesTab({
         const rates = deriveSavingRateByAge(
           item.bands,
           household.retire_age,
-          item.saving_rate
+          item.saving_rate ?? 0
         )
           .slice(0, workAges.length)
           .map((v) => Math.round(v * 1000) / 10);
         maxS = Math.max(maxS, ...rates);
+        const sched = describeSavingScheduleLive(
+          item.saving_kind,
+          item.saving_params,
+          item.bands.saving_rate_by_age?.[0] ?? item.saving_rate,
+          household
+        );
         traces.push({
           type: "scatter",
           mode: "lines",
-          name: `#${item.rank} (${savingKindLabel(item.saving_kind)}) ${formatSavingSchedule(item.saving_kind, item.saving_params, item.saving_rate)}`,
+          name: `#${item.rank} ${savingKindLabel(item.saving_kind)} ${sched.compact} · ${formatGlide(item.glide_start)}`,
           x: workAges,
           y: rates,
-          line: { color: colors[idx] ?? colors[0], width: idx === 0 ? 3 : 2.1, dash: idx === 2 ? "dash" : "solid" },
-          hovertemplate: `#${item.rank} Saving rate: %{y:.1f}%<extra></extra>`,
+          line: {
+            color: colors[idx] ?? colors[0],
+            width: idx === 0 ? 4 : 2.3,
+            dash: idx === 0 ? "solid" : idx === 1 ? "dash" : "dot",
+          },
+          hovertemplate: `<b>#${item.rank} (${formatGlide(item.glide_start)})</b>: save %{y:.1f}%<extra></extra>`,
         });
       });
       return {
@@ -371,8 +393,25 @@ export function TopPoliciesTab({
                     <span className="adv-tag-soft">{savingKindLabel(item.saving_kind)}</span>
                   </div>
                   <div className="rw-top3-title">
-                    {formatSavingSchedule(item.saving_kind, item.saving_params, item.saving_rate)}{" "}
+                    {
+                      describeSavingScheduleLive(
+                        item.saving_kind,
+                        item.saving_params,
+                        item.bands.saving_rate_by_age?.[0] ?? item.saving_rate,
+                        household
+                      ).headline
+                    }{" "}
                     &middot; {formatGlide(item.glide_start)}
+                  </div>
+                  <div className="rw-sched-sub">
+                    {
+                      describeSavingScheduleLive(
+                        item.saving_kind,
+                        item.saving_params,
+                        item.bands.saving_rate_by_age?.[0] ?? item.saving_rate,
+                        household
+                      ).detail
+                    }
                   </div>
                   <div className="rw-top3-stats">
                     <div>
@@ -549,8 +588,25 @@ export function TopPoliciesTab({
                       <td>
                         <strong>
                           {c.selected ? "★ " : ""}
-                          {formatSavingSchedule(c.saving_kind, c.saving_params, c.saving_rate)}
+                          {
+                            describeSavingScheduleLive(
+                              c.saving_kind,
+                              c.saving_params,
+                              c.saving_rate,
+                              household
+                            ).headline
+                          }
                         </strong>
+                        <div className="rw-sched-sub">
+                          {
+                            describeSavingScheduleLive(
+                              c.saving_kind,
+                              c.saving_params,
+                              c.saving_rate,
+                              household
+                            ).detail
+                          }
+                        </div>
                       </td>
                       <td>{formatGlide(c.glide_start)}</td>
                       <td>{formatYearlyMoney(c.certainty_equivalent)}</td>
@@ -575,11 +631,14 @@ export function TopPoliciesTab({
               <strong>
                 {activeCandidate.selected ? "★ Winner: " : "Selected: "}
                 {savingKindLabel(activeCandidate.saving_kind)}{" "}
-                {formatSavingSchedule(
-                  activeCandidate.saving_kind,
-                  activeCandidate.saving_params,
-                  activeCandidate.saving_rate
-                )}
+                {
+                  describeSavingScheduleLive(
+                    activeCandidate.saving_kind,
+                    activeCandidate.saving_params,
+                    activeCandidate.saving_rate,
+                    household
+                  ).headline
+                }
                 , {formatGlide(activeCandidate.glide_start)}
               </strong>{" "}
               &middot; CE {formatYearlyMoney(activeCandidate.certainty_equivalent)}/yr (

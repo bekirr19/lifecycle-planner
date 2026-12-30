@@ -129,6 +129,52 @@ export function formatSavingSchedule(
   return `${Math.round((params?.rate ?? fallbackRate) * 100)}% of pay`;
 }
 
+/**
+ * Self-explanatory saving-schedule headline + subtitle anchored to the user's current age,
+ * so a career ramp starting at 0% at age 23 reads "4.4% now → 15% at 64" instead of cryptic "0% → 15%".
+ */
+export function describeSavingScheduleLive(
+  kind: SavingKind | undefined,
+  params: SavingParams | undefined,
+  rateNow: number | undefined | null,
+  ages: { age: number; service_start_age: number; retire_age: number }
+): { headline: string; detail: string; compact: string } {
+  const pct = (x: number) => `${Number((x * 100).toFixed(x > 0 && x < 0.1 ? 1 : 0))}%`;
+  const hasFiniteNow = typeof rateNow === "number" && Number.isFinite(rateNow);
+  const lastWork = Math.max(ages.age, ages.retire_age - 1);
+
+  if (kind === "ramp" && params?.start != null && params?.end != null) {
+    const span = ages.retire_age - 1 - ages.service_start_age;
+    const k = span <= 0 ? 0 : Math.min(1, Math.max(0, (ages.age - ages.service_start_age) / span));
+    const computedNow = params.start + k * (params.end - params.start);
+    const effectiveNow = hasFiniteNow ? rateNow : computedNow;
+    const nowText = ages.age < ages.retire_age ? pct(effectiveNow) : pct(params.end);
+    const endText = pct(params.end);
+    const startText = pct(params.start);
+    return {
+      headline: `${nowText} now → ${endText} at ${lastWork}`,
+      detail: `Career ramp (${startText} at age ${ages.service_start_age} → ${endText} at ${lastWork})`,
+      compact: `${nowText}→${endText}`,
+    };
+  }
+  if (kind === "surplus" && params?.surplus_share != null) {
+    const sh = pct(params.surplus_share);
+    const nowText = ages.age < ages.retire_age && hasFiniteNow ? ` (${pct(rateNow)} now)` : "";
+    return {
+      headline: `${sh} of surplus${nowText}`,
+      detail: `Saves ${sh} of pay remaining after essential bills`,
+      compact: `${sh} surplus`,
+    };
+  }
+  const flatVal = params?.rate ?? (hasFiniteNow ? rateNow : 0);
+  const flatPct = pct(flatVal);
+  return {
+    headline: `${flatPct} steady`,
+    detail: `Same ${flatPct} of pay every working year`,
+    compact: `${flatPct} steady`,
+  };
+}
+
 /** Plain-language explanation of the recommended saving & allocation strategy for end users. */
 export function describeRulePlain(
   rule: Pick<RecommendedRule, "saving_kind" | "saving_params" | "saving_rate" | "glide_start" | "withdrawal_rate" | "equity_at_retirement">,
