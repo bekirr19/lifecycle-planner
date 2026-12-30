@@ -1,5 +1,13 @@
 export type RuleId = "steady" | "age" | "cautious" | "custom";
 export type PayScenarioId = "career" | "civil" | "public" | "grow" | "flat";
+export type SavingKind = "flat" | "ramp" | "surplus";
+
+export interface SavingParams {
+  rate?: number | null;
+  start?: number | null;
+  end?: number | null;
+  surplus_share?: number | null;
+}
 
 export const PAY_SCENARIO_LABELS: Record<PayScenarioId, { short: string; label: string }> = {
   career: { short: "Teacher 657", label: "Teacher career (Law 657 + titles)" },
@@ -155,6 +163,7 @@ export interface RuleResult {
   income_p50?: number[];
   income_p95?: number[];
   consumption_median: number[];
+  saving_rate_by_age?: number[];
   equity_weight?: number[];
   need: number[];
   share_short_by_age: number[];
@@ -266,7 +275,10 @@ export interface YearPlan {
 }
 
 export interface RecommendedRule {
+  id?: string;
   name: string;
+  saving_kind?: SavingKind;
+  saving_params?: SavingParams;
   saving_rate: number;
   glide_start: number;
   withdrawal_rate: number;
@@ -274,7 +286,10 @@ export interface RecommendedRule {
 }
 
 export interface GridCandidateItem {
+  id?: string;
   name: string;
+  saving_kind?: SavingKind;
+  saving_params?: SavingParams;
   saving_rate: number;
   glide_start: number;
   score: number;
@@ -358,6 +373,7 @@ export interface RecommendResponse {
     n_feasible: number;
     constraint_met: boolean;
     max_short_share: number;
+    saving_families?: SavingKind[];
     saving_rates: number[];
     glide_starts: number[];
     search_seed: number;
@@ -365,7 +381,10 @@ export interface RecommendResponse {
     n_paths: number;
     runtime_seconds: number;
     top?: {
+      id?: string;
       name: string;
+      saving_kind?: SavingKind;
+      saving_params?: SavingParams;
       saving_rate: number;
       glide_start: number;
       certainty_equivalent: number;
@@ -374,3 +393,150 @@ export interface RecommendResponse {
     candidates?: GridCandidateItem[];
   };
 }
+
+/* ==================== MONTE CARLO, EXPLAIN & SENSITIVITY CONTRACTS ==================== */
+
+export interface ExplainRequest extends RecommendRequest {
+  path: number;
+}
+
+export interface StochasticPathRow {
+  age: number;
+  working: boolean;
+  start: number;
+  income: number;
+  income_shock?: number;
+  need: number;
+  spend: number;
+  saving_rate_used?: number;
+  invested: number;
+  stock_share: number;
+  bond_share?: number;
+  stock_return: number;
+  bond_return: number;
+  portfolio_return: number;
+  end: number;
+  shortfall?: boolean;
+}
+
+export interface ExplainResponse {
+  career: CareerPoint[];
+  pension: PensionInfo;
+  theory: TheoryShares;
+  candidates: {
+    saving_rate: number;
+    glide_start: number;
+    certainty_equivalent: number;
+    share_paths_short: number;
+    chosen: boolean;
+  }[];
+  future: {
+    path: number;
+    rows: StochasticPathRow[];
+  };
+}
+
+export interface MonteCarloRequest extends RecommendRequest {
+  path?: number | null;
+  n_sample_paths?: number;
+}
+
+export interface TopPolicyItem {
+  rank: number;
+  id: string;
+  name: string;
+  saving_kind: SavingKind;
+  saving_params?: SavingParams;
+  saving_rate: number;
+  glide_start: number;
+  withdrawal_rate: number;
+  feasible: boolean;
+  bands: RuleResult;
+}
+
+export interface SamplePathItem {
+  path_idx: number;
+  tag: "p5" | "median" | "p95" | "sample";
+  wealth: number[];
+  wealth_at_retirement: number;
+  shortfall_years: number;
+}
+
+export interface HistogramData {
+  edges: number[];
+  counts: number[];
+  mean: number;
+  std?: number;
+  p5?: number;
+  p50?: number;
+  p95?: number;
+}
+
+export interface MonteCarloResponse {
+  seed: number;
+  fresh_seed: number;
+  n_paths: number;
+  /** "backend" when served by POST /monte-carlo; "preview" when synthesized from /recommend + /explain */
+  source?: "backend" | "preview";
+  top3: TopPolicyItem[];
+  sample_paths: {
+    ages: number[];
+    retire_age: number;
+    highlights: {
+      min_idx: number;
+      p5_idx: number;
+      median_idx: number;
+      p95_idx: number;
+      max_idx: number;
+    };
+    paths: SamplePathItem[];
+  };
+  histograms: {
+    equity_returns: HistogramData;
+    income_shocks: HistogramData;
+    retirement_wealth: HistogramData;
+  };
+  selected_path: {
+    path_idx: number;
+    wealth_at_retirement: number;
+    shortfall_years: number;
+    rows: StochasticPathRow[];
+  };
+}
+
+export interface SensitivityRow {
+  group: string;
+  label: string;
+  change: string;
+  saving_rate: number;
+  glide_start: number;
+  stock_share: number;
+  save: number;
+  wealth_at_retirement: number;
+  share_short: number;
+}
+
+export interface SensitivityResponse {
+  rows: SensitivityRow[];
+}
+
+/* ==================== CUSTOMER WIZARD PERSONALITY PROFILE ==================== */
+
+export type RiskProfile = "cautious" | "balanced" | "growth";
+export type PatienceProfile = "today" | "balanced" | "future";
+export type BequestProfile = "none" | "some" | "strong";
+export type SafetyProfile = "strict" | "standard" | "flexible";
+
+export interface WizardProfile {
+  risk: RiskProfile;
+  patience: PatienceProfile;
+  bequest: BequestProfile;
+  safety: SafetyProfile;
+}
+
+export const DEFAULT_WIZARD_PROFILE: WizardProfile = {
+  risk: "balanced",
+  patience: "balanced",
+  bequest: "none",
+  safety: "standard",
+};

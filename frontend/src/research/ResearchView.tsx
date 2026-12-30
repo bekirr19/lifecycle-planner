@@ -1,33 +1,43 @@
 import { useEffect, useMemo, useState } from "react";
 import { PlotlyLayout, PlotlyTrace } from "plotly.js-basic-dist-min";
-import { PlotlyChart } from "../components/PlotlyChart";
+import { fetchSensitivity } from "../api";
 import { FormulaId, StandardFormula } from "../components/MathFormula";
+import { PlotlyChart } from "../components/PlotlyChart";
 import {
   buildGovernanceRows,
   ResearchSectionId,
   SOURCE_BADGE_LABELS,
 } from "../explainTopics";
-import { needToday,
+import {
   formatGlide,
   formatMoney,
   formatPct,
-  formatPerMonth,
   formatYearlyMoney,
+  needToday,
   SourceKind,
 } from "../format";
+import {
+  describeProfileBadge,
+  formatSavingSchedule,
+  isDefaultWizardProfile,
+} from "../lib/wizardProfile";
 import {
   BASE_RULE_META,
   DEFAULT_MARKET,
   DEFAULT_MAX_SHORT_SHARE,
   DEFAULT_SCORE_CONFIG,
   ExampleHousehold,
-  GridCandidateItem,
   Household,
   ModelOverrides,
+  MonteCarloResponse,
   PayScenarioId,
   RecommendResponse,
+  SensitivityRow,
   SimulateResponse,
+  WizardProfile,
 } from "../types";
+import { MonteCarloTab } from "./MonteCarloTab";
+import { TopPoliciesTab } from "./TopPoliciesTab";
 
 interface ResearchViewProps {
   dark: boolean;
@@ -36,6 +46,7 @@ interface ResearchViewProps {
   household: Household;
   presetName: string;
   payScenario: PayScenarioId;
+  wizardProfile: WizardProfile;
   seed: number;
   nPaths: number;
   maxShortShare: number;
@@ -43,6 +54,9 @@ interface ResearchViewProps {
   sim: SimulateResponse | null;
   rec: RecommendResponse | null;
   baselineRec: RecommendResponse | null;
+  mc: MonteCarloResponse | null;
+  mcLoading: boolean;
+  selectedPath: number | null;
   loading: boolean;
   recLoading: boolean;
   hasOverrides: boolean;
@@ -54,14 +68,13 @@ interface ResearchViewProps {
   onChangeNPaths: (n: number) => void;
   onChangeMaxShortShare: (val: number) => void;
   onChangeOverrides: (next: ModelOverrides) => void;
+  onSelectPath: (pathIdx: number) => void;
   onResetOverrides: () => void;
   onSwitchToPlanner: () => void;
 }
 
-type ResearchTab = "overview" | "formulas" | "search" | "sources" | "audit";
+type ResearchTab = "mc" | "top3" | "formulas" | "calibration";
 type ControlGroup = "prefs" | "income" | "markets";
-type HeroChartMode = "wealth" | "income" | "glide";
-type PipelineStage = "income" | "policy" | "budget" | "crra" | "plan";
 
 interface QuickExperiment {
   id: string;
@@ -96,6 +109,7 @@ export function ResearchView({
   household,
   presetName,
   payScenario,
+  wizardProfile,
   seed,
   nPaths,
   maxShortShare,
@@ -103,6 +117,9 @@ export function ResearchView({
   sim,
   rec,
   baselineRec,
+  mc,
+  mcLoading,
+  selectedPath,
   loading,
   recLoading,
   hasOverrides,
@@ -114,30 +131,52 @@ export function ResearchView({
   onChangeNPaths,
   onChangeMaxShortShare,
   onChangeOverrides,
+  onSelectPath,
   onResetOverrides,
   onSwitchToPlanner,
 }: ResearchViewProps) {
-  const [tab, setTab] = useState<ResearchTab>("overview");
+  const [tab, setTab] = useState<ResearchTab>("mc");
   const [controlGroup, setControlGroup] = useState<ControlGroup>("prefs");
-  const [chartMode, setChartMode] = useState<HeroChartMode>("wealth");
-  const [activeStage, setActiveStage] = useState<PipelineStage | null>(null);
   const [sourceFilter, setSourceFilter] = useState<SourceKind | "all">("all");
   const [expandedSourceItem, setExpandedSourceItem] = useState<string | null>(null);
-  const [inspectedKey, setInspectedKey] = useState<string | null>(null);
-  const [showAllLedger, setShowAllLedger] = useState(false);
-  const [selectedLedgerAge, setSelectedLedgerAge] = useState<number | null>(null);
   const [showMcPopover, setShowMcPopover] = useState(false);
 
-  // Respect deep-links from End-User ExplainDrawer
+  // Lazy-loaded one-at-a-time sensitivity analysis from POST /sensitivity
+  const [sensitivityRows, setSensitivityRows] = useState<SensitivityRow[] | null>(null);
+  const [sensLoading, setSensLoading] = useState(false);
+
   useEffect(() => {
     if (!targetSection) return;
-    if (targetSection === "optimization") setTab("search");
-    else if (targetSection === "formulas") setTab("formulas");
-    else if (targetSection === "theory" || targetSection === "rules-provenance") setTab("sources");
-    else if (targetSection === "ledger") setTab("audit");
-    else setTab("overview");
+    if (targetSection === "optimization") setTab("top3");
+    else if (targetSection === "formulas" || targetSection === "theory") setTab("formulas");
+    else if (targetSection === "rules-provenance") setTab("calibration");
+    else setTab("mc");
     onClearTargetSection();
   }, [targetSection, onClearTargetSection]);
+
+  useEffect(() => {
+    if (tab !== "calibration") return;
+    const controller = new AbortController();
+    setSensLoading(true);
+    fetchSensitivity(
+      {
+        household,
+        pay_scenario: payScenario,
+        seed,
+        n_paths: Math.min(nPaths, 1000),
+      },
+      controller.signal
+    )
+      .then((res) => {
+        setSensitivityRows(res.rows);
+        setSensLoading(false);
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setSensLoading(false);
+      });
+    return () => controller.abort();
+  }, [tab, household, payScenario, seed, nPaths]);
 
   const market = rec?.market ?? sim?.market ?? DEFAULT_MARKET;
   const scoreCfg = rec?.score_config ?? sim?.score_config ?? DEFAULT_SCORE_CONFIG;
@@ -149,14 +188,21 @@ export function ResearchView({
         ? "Teacher career"
         : payScenario === "civil"
           ? "Clerk and nurse"
-        : payScenario === "public"
-          ? "Public-sector graduate"
-          : payScenario === "flat"
-            ? "Pay stays the same"
-            : "Pay grows",
+          : payScenario === "public"
+            ? "Public-sector graduate"
+            : payScenario === "flat"
+              ? "Pay stays the same"
+              : "Pay grows",
     real_growth: defaultPayGrowth,
     shock_vol: defaultPayVol,
-    path: payScenario === "career" ? "teacher" : payScenario === "civil" ? "clerk" : payScenario === "public" ? "public" : null,
+    path:
+      payScenario === "career"
+        ? "teacher"
+        : payScenario === "civil"
+          ? "clerk"
+          : payScenario === "public"
+            ? "public"
+            : null,
     titles: true,
   };
   const titlesEnabled = overrides.pay?.titles ?? payActive.titles !== false;
@@ -206,261 +252,123 @@ export function ResearchView({
     [governanceRows, sourceFilter]
   );
 
-  const { savingRates, glideStarts, gridMap, ceRange } = useMemo(() => {
-    const sRates = rec?.search.saving_rates ?? [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3];
-    const gStarts = rec?.search.glide_starts ?? [80, 90, 100, 110, 120];
-    const map = new Map<string, GridCandidateItem>();
-    const feasibleCes: number[] = [];
-    for (const c of rec?.search.candidates ?? []) {
-      map.set(`${c.saving_rate.toFixed(4)}_${c.glide_start}`, c);
-      if (c.feasible && Number.isFinite(c.certainty_equivalent)) {
-        feasibleCes.push(c.certainty_equivalent);
-      }
-    }
-    const minCe = feasibleCes.length ? Math.min(...feasibleCes) : 0;
-    const maxCe = feasibleCes.length ? Math.max(...feasibleCes) : 1;
-    return { savingRates: sRates, glideStarts: gStarts, gridMap: map, ceRange: { min: minCe, max: maxCe } };
-  }, [rec]);
-
-  // Single spacious Hero Chart in Overview tab (switches cleanly between Wealth / Income / Glide)
-  const heroChart = useMemo(() => {
+  // Merton vs Human Capital (CGM) vs Our Rule chart for Tab 3 (Formulas & Theory)
+  const theoryChart = useMemo(() => {
+    const rb = rec?.bands;
+    if (!rb?.equity_weight || !sim) return null;
     const ink = dark ? "#F1F5F9" : "#0F172A";
     const muted = dark ? "#94A3B8" : "#64748B";
     const grid = dark ? "#1E293B" : "#EDF0F5";
     const accent = dark ? "#34D399" : "#059669";
-    const outer = dark ? "rgba(52,211,153,0.11)" : "rgba(5,150,105,0.09)";
-    const inner = dark ? "rgba(52,211,153,0.26)" : "rgba(5,150,105,0.21)";
     const blue = dark ? "#60A5FA" : "#2563EB";
-    const blueFill = dark ? "rgba(96,165,250,0.16)" : "rgba(37,99,235,0.11)";
     const amber = dark ? "#FBBF24" : "#D97706";
     const hoverBg = dark ? "#11151D" : "#FFFFFF";
     const hoverBorder = dark ? "#232B3A" : "#DCE2EC";
-    const font = { family: "Inter, system-ui, sans-serif", color: ink, size: 12 };
 
-    const rb = rec?.bands ?? null;
-    if (!rb) return null;
+    const ages = sim.rules.age.ages.slice(0, sim.rules.age.need.length);
+    const traces: PlotlyTrace[] = [
+      {
+        type: "scatter",
+        mode: "lines",
+        name: `Our rule ${formatGlide(rec!.rule.glide_start)}`,
+        x: ages,
+        y: rb.equity_weight.map((w) => w * 100),
+        line: { color: accent, width: 3 },
+        hovertemplate: "<b>Our rule: %{y:.0f}% stocks</b><extra></extra>",
+      },
+    ];
+    if (rec?.theory_shares) {
+      const th = rec.theory_shares;
+      traces.push({
+        type: "scatter",
+        mode: "lines",
+        name: `Merton (1969) w* (${Math.round(Math.min(1, Math.max(0, th.merton)) * 100)}%)`,
+        x: th.ages,
+        y: th.ages.map(() => Math.min(100, Math.max(0, th.merton * 100))),
+        line: { color: muted, width: 1.7, dash: "dot" },
+        hovertemplate: "Merton constant w*: %{y:.0f}%<extra></extra>",
+      });
+      traces.push({
+        type: "scatter",
+        mode: "lines",
+        name: "Merton + human capital (CGM intuition)",
+        x: th.ages,
+        y: th.with_future_pay.map((w) => w * 100),
+        line: { color: blue, width: 2.2, dash: "dashdot" },
+        hovertemplate: "With human capital: %{y:.0f}%<extra></extra>",
+      });
+    }
+    if (hasOverrides && baselineRec?.bands.equity_weight) {
+      traces.push({
+        type: "scatter",
+        mode: "lines",
+        name: `Baseline ${formatGlide(baselineRec.rule.glide_start)}`,
+        x: ages,
+        y: baselineRec.bands.equity_weight.map((w) => w * 100),
+        line: { color: amber, width: 2, dash: "dash" },
+        hovertemplate: "Baseline: %{y:.0f}% stocks<extra></extra>",
+      });
+    }
+    for (const id of ["steady", "cautious"] as const) {
+      const rr = sim.rules[id];
+      if (!rr.equity_weight) continue;
+      traces.push({
+        type: "scatter",
+        mode: "lines",
+        name: rr.name,
+        x: ages,
+        y: rr.equity_weight.map((w) => w * 100),
+        line: { color: BASE_RULE_META[id].color, width: 1.3, dash: "dot" },
+        hovertemplate: `${rr.name}: %{y:.0f}% stocks<extra></extra>`,
+      });
+    }
 
-    const baseLayout = (yTick: string, yRange?: number[]): PlotlyLayout => ({
-      height: 360,
-      margin: { l: 56, r: 16, t: 18, b: 64 },
+    const layout: PlotlyLayout = {
+      height: 310,
+      margin: { l: 54, r: 16, t: 16, b: 64 },
       paper_bgcolor: "rgba(0,0,0,0)",
       plot_bgcolor: "rgba(0,0,0,0)",
-      font,
+      font: { family: "Inter, system-ui, sans-serif", color: ink, size: 12 },
       hovermode: "x unified",
       hoverlabel: { bgcolor: hoverBg, bordercolor: hoverBorder, font: { color: ink, size: 12 } },
       showlegend: true,
-      legend: { orientation: "h", x: 0, y: -0.2, xanchor: "left", yanchor: "top", font: { size: 11.5 } },
+      legend: { orientation: "h", x: 0, y: -0.24, xanchor: "left", yanchor: "top", font: { size: 11 } },
       xaxis: {
         title: { text: "Age", font: { size: 11.5, color: muted } },
         gridcolor: "rgba(0,0,0,0)",
         tickfont: { color: muted },
       },
       yaxis: {
-        ticksuffix: yTick,
-        ...(yRange ? { range: yRange } : { rangemode: "tozero" }),
+        ticksuffix: "%",
+        range: [0, 105],
         gridcolor: grid,
         zerolinecolor: grid,
         tickfont: { color: muted },
       },
-    });
-
-    const retireMarker = (minA: number, maxA: number, label: string) =>
-      household.retire_age > minA && household.retire_age < maxA
-        ? {
-            shapes: [
-              {
-                type: "line",
-                xref: "x",
-                yref: "paper",
-                x0: household.retire_age,
-                x1: household.retire_age,
-                y0: 0,
-                y1: 1,
-                line: { color: muted, width: 1, dash: "dot" },
-              },
-            ],
-            annotations: [
-              {
-                x: household.retire_age,
-                y: 0.99,
-                xref: "x",
-                yref: "paper",
-                text: label,
-                showarrow: false,
-                xanchor: "left",
-                yanchor: "top",
-                xshift: 6,
-                font: { size: 11, color: muted },
-              },
-            ],
-          }
-        : { shapes: [], annotations: [] };
-
-    if (chartMode === "wealth") {
-      const xs = rb.ages;
-      const toM = (arr: number[]) => arr.map((v) => v / 1000);
-      const traces: PlotlyTrace[] = [
-        { type: "scatter", mode: "lines", name: "5th", x: xs, y: toM(rb.wealth_p5), line: { width: 0 }, showlegend: false, hovertemplate: "Worst 5%: %{y:,.2f}M TL<extra></extra>" },
-        { type: "scatter", mode: "lines", name: "90% of futures", x: xs, y: toM(rb.wealth_p95), fill: "tonexty", fillcolor: outer, line: { width: 0 }, hovertemplate: "Best 5%: %{y:,.2f}M TL<extra></extra>" },
-        { type: "scatter", mode: "lines", name: "25th", x: xs, y: toM(rb.wealth_p25), line: { width: 0 }, showlegend: false, hovertemplate: "25th pct: %{y:,.2f}M TL<extra></extra>" },
-        { type: "scatter", mode: "lines", name: "Middle 50%", x: xs, y: toM(rb.wealth_p75), fill: "tonexty", fillcolor: inner, line: { width: 0 }, hovertemplate: "75th pct: %{y:,.2f}M TL<extra></extra>" },
-        { type: "scatter", mode: "lines", name: hasOverrides ? "Current median" : "Median savings", x: xs, y: toM(rb.wealth_p50), line: { color: accent, width: 2.8 }, hovertemplate: "<b>Median: %{y:,.2f}M TL</b><extra></extra>" },
-      ];
-      if (hasOverrides && baselineRec?.bands) {
-        traces.push({
-          type: "scatter",
-          mode: "lines",
-          name: "Baseline median",
-          x: baselineRec.bands.ages,
-          y: toM(baselineRec.bands.wealth_p50),
-          line: { color: amber, width: 2.2, dash: "dash" },
-          hovertemplate: "Baseline: %{y:,.2f}M TL<extra></extra>",
-        });
-      }
-      const mark = retireMarker(xs[0], xs[xs.length - 1], `Retire at ${household.retire_age}`);
-      return { data: traces, layout: { ...baseLayout("M TL"), ...mark } };
-    }
-
-    if (chartMode === "income" && rb.income_p50 && rb.income_p5 && rb.income_p95) {
-      const ages = rb.ages.slice(0, rb.income_p50.length);
-      const traces: PlotlyTrace[] = [
-        { type: "scatter", mode: "lines", name: "5th", x: ages, y: rb.income_p5, line: { width: 0 }, showlegend: false, hovertemplate: "5th pct: %{y:,.0f}k<extra></extra>" },
-        { type: "scatter", mode: "lines", name: "Income 90% band", x: ages, y: rb.income_p95, fill: "tonexty", fillcolor: blueFill, line: { width: 0 }, hovertemplate: "95th pct: %{y:,.0f}k<extra></extra>" },
-        { type: "scatter", mode: "lines", name: payActive.path === "clerk" ? "Clerk + nurse 657 / 5510" : payActive.path === "teacher" ? "Teacher 657 / 5510" : "Income / 5510", x: ages, y: rb.income_p50, line: { color: blue, width: 2.5 }, hovertemplate: "<b>Income: %{y:,.0f}k TL</b><extra></extra>" },
-        { type: "scatter", mode: "lines", name: "Median spending", x: ages, y: rb.consumption_median, line: { color: accent, width: 2.1 }, hovertemplate: "Spending: %{y:,.0f}k TL<extra></extra>" },
-        { type: "scatter", mode: "lines", name: "Spending need", x: ages, y: rb.need, line: { color: ink, width: 1.5, dash: "dash" }, hovertemplate: "Need: %{y:,.0f}k TL<extra></extra>" },
-      ];
-      if (payActive.path && rec?.career_path && rec.career_path.length > 0) {
-        traces.push({
-          type: "scatter",
-          mode: "lines",
-          name: "Old +1%/yr",
-          x: rec.career_path.map((pt) => pt.age),
-          y: rec.career_path.map((pt) => pt.pay_grow_1pct),
-          line: { color: muted, width: 1.4, dash: "dot" },
-          hovertemplate: "Old +1%/yr: %{y:,.0f}k TL<extra></extra>",
-        });
-      }
-      const mark = retireMarker(ages[0], ages[ages.length - 1], `5510 Pension (${household.retire_age})`);
-      return { data: traces, layout: { ...baseLayout("k TL"), ...mark } };
-    }
-
-    if (chartMode === "glide" && sim) {
-      const ages = sim.rules.age.ages.slice(0, sim.rules.age.need.length);
-      const traces: PlotlyTrace[] = [];
-      if (rb.equity_weight) {
-        traces.push({
-          type: "scatter",
-          mode: "lines",
-          name: `Our rule ${formatGlide(rec!.rule.glide_start)}`,
-          x: ages,
-          y: rb.equity_weight.map((w) => w * 100),
-          line: { color: accent, width: 3 },
-          hovertemplate: "<b>Our rule: %{y:.0f}% stocks</b><extra></extra>",
-        });
-      }
-      if (rec?.theory_shares) {
-        const th = rec.theory_shares;
-        traces.push({
-          type: "scatter",
-          mode: "lines",
-          name: `Merton w* (${Math.round(Math.min(1, Math.max(0, th.merton)) * 100)}%)`,
-          x: th.ages,
-          y: th.ages.map(() => Math.min(100, Math.max(0, th.merton * 100))),
-          line: { color: muted, width: 1.6, dash: "dot" },
-          hovertemplate: "Merton (1969): %{y:.0f}%<extra></extra>",
-        });
-        traces.push({
-          type: "scatter",
-          mode: "lines",
-          name: "Merton + human capital",
-          x: th.ages,
-          y: th.with_future_pay.map((w) => w * 100),
-          line: { color: blue, width: 2, dash: "dashdot" },
-          hovertemplate: "With future pay (CGM idea): %{y:.0f}%<extra></extra>",
-        });
-      }
-      if (hasOverrides && baselineRec?.bands.equity_weight) {
-        traces.push({
-          type: "scatter",
-          mode: "lines",
-          name: `Baseline ${formatGlide(baselineRec.rule.glide_start)}`,
-          x: ages,
-          y: baselineRec.bands.equity_weight.map((w) => w * 100),
-          line: { color: amber, width: 2, dash: "dash" },
-          hovertemplate: "Baseline: %{y:.0f}% stocks<extra></extra>",
-        });
-      }
-      for (const id of ["age", "steady", "cautious"] as const) {
-        const rr = sim.rules[id];
-        if (!rr.equity_weight) continue;
-        traces.push({
-          type: "scatter",
-          mode: "lines",
-          name: rr.name,
-          x: ages,
-          y: rr.equity_weight.map((w) => w * 100),
-          line: { color: BASE_RULE_META[id].color, width: 1.3, dash: "dot" },
-          hovertemplate: `${rr.name}: %{y:.0f}% stocks<extra></extra>`,
-        });
-      }
-      return { data: traces, layout: baseLayout("%", [0, 105]) };
-    }
-
-    return null;
-  }, [rec, baselineRec, sim, chartMode, dark, hasOverrides, household.retire_age, payActive.path]);
-
-  const ledgerRows = useMemo(() => {
-    const all = rec?.deterministic_trace ?? [];
-    if (showAllLedger || all.length <= 14) return all;
-    const retIdx = all.findIndex((row) => !row.working);
-    return all.filter((_, idx) => {
-      if (idx < 5) return true;
-      if (idx >= all.length - 2) return true;
-      if (retIdx >= 0 && Math.abs(idx - retIdx) <= 2) return true;
-      return false;
-    });
-  }, [rec, showAllLedger]);
-
-  const inspectedLedgerRow = useMemo(() => {
-    const all = rec?.deterministic_trace ?? [];
-    if (all.length === 0) return null;
-    if (selectedLedgerAge !== null) {
-      const found = all.find((r) => r.age === selectedLedgerAge);
-      if (found) return found;
-    }
-    return all.find((r) => r.age === household.retire_age) ?? all[0];
-  }, [rec, selectedLedgerAge, household.retire_age]);
+    };
+    return { data: traces, layout };
+  }, [rec, baselineRec, sim, dark, hasOverrides]);
 
   function patchMarket(key: keyof NonNullable<ModelOverrides["market"]>, val: number) {
     onChangeOverrides({ ...overrides, market: { ...overrides.market, [key]: val } });
   }
-
   function patchPay<K extends keyof NonNullable<ModelOverrides["pay"]>>(
     key: K,
     val: NonNullable<ModelOverrides["pay"]>[K]
   ) {
     onChangeOverrides({ ...overrides, pay: { ...overrides.pay, [key]: val } });
   }
-
   function patchScore(key: keyof NonNullable<ModelOverrides["score"]>, val: number) {
     onChangeOverrides({ ...overrides, score: { ...overrides.score, [key]: val } });
   }
-
   function drawNewSeed() {
     onChangeSeed(((seed * 1103515245 + 12345) >>> 0) % 100000);
   }
-
-  const activeCandidate =
-    (inspectedKey ? gridMap.get(inspectedKey) : undefined) ??
-    rec?.search.candidates?.find((c) => c.selected) ??
-    null;
 
   const p = rec?.this_year;
   const r = rec?.rule;
   const ret = rec?.retirement;
   const recSum = rec?.comparison.recommended.summary;
-
   const baseRule = baselineRec?.rule;
   const baseRet = baselineRec?.retirement;
   const baseSum = baselineRec?.comparison.recommended.summary;
@@ -478,22 +386,17 @@ export function ResearchView({
       ? formatDeltaPp(recSum.share_paths_short, baseSum.share_paths_short)
       : null;
 
-  // Compact formula sheet rows — pure math + live key/value numbers; prose tucked in <details>
-  const formulaRows: {
-    id: FormulaId;
-    values: [string, string][];
-    why: string;
-  }[] = [
+  const formulaRows: { id: FormulaId; values: [string, string][]; why: string }[] = [
     {
       id: "budget",
       values: rec?.deterministic_trace?.[0]
         ? [
-            [`W₀ + Y₀ − C₀`, formatYearlyMoney(rec.deterministic_trace[0].invested)],
-            [`Blended R_p`, `${(rec.deterministic_trace[0].portfolio_return * 100).toFixed(2)}%`],
-            [`Closing W₁`, formatYearlyMoney(rec.deterministic_trace[0].wealth_end)],
+            ["W₀ + Y₀ − C₀", formatYearlyMoney(rec.deterministic_trace[0].invested)],
+            ["Blended R_p", `${(rec.deterministic_trace[0].portfolio_return * 100).toFixed(2)}%`],
+            ["Closing W₁", formatYearlyMoney(rec.deterministic_trace[0].wealth_end)],
           ]
         : [["W₀", formatYearlyMoney(household.wealth)]],
-      why: "Annual self-financing budget from the project learning guide. Borrowing (C_t > W_t + Y_t) and short selling (w_t < 0 or > 1) are strictly prohibited.",
+      why: "Annual self-financing budget equation. Borrowing (C_t > W_t + Y_t) and short selling (w_t < 0 or > 1) are strictly prohibited.",
     },
     {
       id: "income",
@@ -506,17 +409,15 @@ export function ResearchView({
             ]
           : [
               ["Starting pay Y₀", `${formatYearlyMoney(totalPay)}/yr`],
-              ["Profile / growth", payActive.path === "public" ? "Aktuğ (2017/2021) curve" : `${(payActive.real_growth * 100).toFixed(1)}%/yr`],
+              ["Profile / growth", payActive.path === "public" ? "Aktuğ (2017/2021)" : `${(payActive.real_growth * 100).toFixed(1)}%/yr`],
               ["Shock vol σ_Y", `${(payActive.shock_vol * 100).toFixed(1)}%`],
             ],
       why:
         payActive.path === "teacher"
-          ? "Uses Turkish Law 657 grades/steps (9/1 → 1/4, +1 bonus step per 8 yrs), Law 7417 additional indicators, and Specialist (10y) / Head teacher (20y) allowances with July–Dec 2026 coefficients; gross verified against the published 1/1 payslip."
+          ? "Turkish Law 657 grades/steps (9/1 → 1/4, +1 bonus step / 8 yrs), Law 7417 additional indicators, and Specialist (10y) / Head teacher (20y) allowances."
           : payActive.path === "clerk"
-            ? "Both partners climb the Law 657 grade/step table (9/1 → 1/4, +1 bonus step per 8 yrs), each with their own job's pay rates. No career titles; exam promotions are left out. Rates reproduce published clerk and nurse pay tables."
-          : payActive.path === "public"
-            ? "Empirical age-earnings profile of Turkish public-sector university graduates from Aktuğ (2017) and Aktuğ, Kuzubaş & Torul (2021)."
-            : "Simple constant-growth scenario kept for direct comparison against Law 657 and Aktuğ career curves.",
+            ? "Law 657 grade/step pay paths for both clerk and nurse partners using July–Dec 2026 published tables."
+            : "Empirical public-sector graduate curve (Aktuğ 2017/2021) or constant real growth scenario.",
     },
     {
       id: "returns",
@@ -525,25 +426,25 @@ export function ResearchView({
         ["Log-drift μ", `${(logMu * 100).toFixed(2)}%`],
         ["DİBS safe real", formatPct(market.safe_return)],
       ],
-      why: "BIST volatility (24%) is annualized from Taşkıran (2026) monthly s.d. 6.84% × √12. DİBS 2% is a cautious real rate (TÜİK 12-month real DİBS was +3.62% to June 2026).",
+      why: "BIST volatility (24%) is annualized from Taşkıran (2026) monthly s.d. 6.84% × √12. DİBS 2% is a cautious real rate.",
     },
     {
       id: "pension",
       values: [
         ["Service years", `${serviceYears} yrs (${household.service_start_age}→${household.retire_age})`],
-        ["Career avg (incl. past)", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.average_pay)}/yr` : "—"],
+        ["Career avg", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.average_pay)}/yr` : "—"],
         ["Est. 5510 pension", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.pension)}/yr (${formatPct(effectivePensionPct)})` : formatPct(effectivePensionPct)],
       ],
-      why: "Law 5510 grants 2% per service year up to 90%. Career-average pay accounts for lower historical grades before today; the 70% pensionable share approximates base salary excluding non-pensionable allowances.",
+      why: "Law 5510 grants 2% per service year up to 90%, applied to 70% pensionable share of career-average net pay including lower past grades.",
     },
     {
       id: "policy",
       values: [
-        ["Saving rate s*", r ? `${Math.round(r.saving_rate * 100)}% of pay` : "—"],
+        ["Saving schedule", r ? formatSavingSchedule(r.saving_kind, r.saving_params, r.saving_rate) : "—"],
         ["Need guard N₀", `${formatYearlyMoney(totalNeed)}/yr`],
-        ["Glide path", r ? `${formatGlide(r.glide_start)} → ${Math.round(r.equity_at_retirement * 100)}% at ${household.retire_age}` : "—"],
+        ["Allocation glide", r ? `${formatGlide(r.glide_start)} → ${Math.round(r.equity_at_retirement * 100)}% at ${household.retire_age}` : "—"],
       ],
-      why: "The need-protection guard prevents mechanical saving from cutting spending below need during child-rearing years. Equity share drops 1 pp/yr per lifecycle de-risking (CGM 2005 / Bogle).",
+      why: "Supports flat saving, age-increasing ramp saving (Modigliani lifecycle), and buffer-stock surplus saving above essential need (Carroll / Deaton).",
     },
     {
       id: "crra",
@@ -552,70 +453,28 @@ export function ResearchView({
         ["Fresh CRRA CE", recSum?.draft_ce ? `${formatYearlyMoney(recSum.draft_ce)}/yr` : "—"],
         ["Raw score U", recSum?.draft_score !== undefined ? recSum.draft_score.toFixed(3) : "—"],
       ],
-      why: "CRRA penalizes downside consumption drops more than equivalent upside gains. Certainty-Equivalent (CE) converts raw utility into a readable steady annual TL amount.",
+      why: "CRRA penalizes downside spending drops sharply; Certainty Equivalent (CE) expresses lifetime utility as a readable constant annual TL spending level.",
+    },
+    {
+      id: "grid",
+      values: [
+        ["Candidate pool", `${rec?.search.n_candidates ?? 35} rules · ${rec?.search.n_feasible ?? 0} feasible`],
+        ["Shortfall cap p_max", formatPct(maxShortShare)],
+        ["Search → Fresh seed", `${rec?.search.search_seed ?? seed} → ${rec?.search.fresh_seed ?? seed + 1000003}`],
+      ],
+      why: "All candidates face identical shocks (common random numbers) to prevent search noise; the selected winner is re-evaluated on unseen fresh futures to eliminate selection bias.",
     },
   ];
 
-  // Compact stage inspect drawer content inside Overview
-  const stageMeta: Record<PipelineStage, { formula: FormulaId; facts: [string, string][] }> = {
-    income: {
-      formula: "income",
-      facts:
-        (payActive.path === "teacher" || payActive.path === "clerk") && rec?.career_path?.length
-          ? [
-              ["Grade & title", `${rec.career_path[0].grade}/${rec.career_path[0].step} → ${rec.career_path[rec.career_path.length - 1].grade}/${rec.career_path[rec.career_path.length - 1].step} (${payActive.path === "teacher" && titlesEnabled ? "Uzman/Head" : "no titles"})`],
-              ["Pay path", `${formatYearlyMoney(totalPay)} → ${formatYearlyMoney(rec.career_path[rec.career_path.length - 1].pay)}/yr`],
-              ["5510 Pension", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.pension)}/yr (${serviceYears} yrs)` : `${formatPct(effectivePensionPct)}`],
-            ]
-          : [
-              ["Pay Y₀", `${formatYearlyMoney(totalPay)}/yr`],
-              ["Growth / Shock", `${(payActive.real_growth * 100).toFixed(1)}% / ${(payActive.shock_vol * 100).toFixed(1)}%`],
-              ["5510 Pension", rec?.pension_info ? `${formatYearlyMoney(rec.pension_info.pension)}/yr (${serviceYears} yrs)` : `${formatPct(effectivePensionPct)}`],
-            ],
-    },
-    policy: {
-      formula: "policy",
-      facts: [
-        ["Saving rate", r ? `${Math.round(r.saving_rate * 100)}% of pay` : "—"],
-        ["Stock share now", p ? `${Math.round(p.equity_weight * 100)}% (${r ? formatGlide(r.glide_start) : ""})` : "—"],
-        ["Need guard N₀", `${formatYearlyMoney(totalNeed)}/yr`],
-      ],
-    },
-    budget: {
-      formula: "budget",
-      facts: [
-        ["BIST 100", `${formatPct(market.equity_mean)} mean · ${formatPct(market.equity_vol)} vol`],
-        ["DİBS safe", `${formatPct(market.safe_return)} real`],
-        ["Year-0 end W₁", rec?.deterministic_trace?.[0] ? formatYearlyMoney(rec.deterministic_trace[0].wealth_end) : "—"],
-      ],
-    },
-    crra: {
-      formula: "crra",
-      facts: [
-        ["γ / β / λ", `${scoreCfg.gamma.toFixed(1)} / ${scoreCfg.beta.toFixed(2)} / ${scoreCfg.bequest_weight.toFixed(1)}`],
-        ["Feasible rules", `${rec?.search.n_feasible ?? 0} / ${rec?.search.n_candidates ?? 35} (≤ ${formatPct(maxShortShare)} short)`],
-        ["CRRA CE", recSum?.draft_ce ? `${formatYearlyMoney(recSum.draft_ce)}/yr` : "—"],
-      ],
-    },
-    plan: {
-      formula: "grid",
-      facts: [
-        ["Search → Fresh", `Seed ${rec?.search.search_seed ?? seed} → ${rec?.search.fresh_seed ?? seed + 1000003}`],
-        ["Save / Spend", p ? `${formatYearlyMoney(Math.abs(p.save))} / ${formatYearlyMoney(p.spend)}` : "—"],
-        [`At age ${household.retire_age}`, ret ? `${formatMoney(ret.wealth_p50)} median (${formatMoney(ret.wealth_p5)} p5)` : "—"],
-      ],
-    },
-  };
-
   return (
     <main className="rw-shell">
-      {/* ==================== LEFT CONTROL RAIL (QUIET, ZERO SCROLL CLUTTER) ==================== */}
+      {/* ==================== LEFT CONTROL RAIL ==================== */}
       <aside className="rw-rail" aria-label="Model controls">
         <div className="rw-rail-sec">
           <div className="rw-rail-row">
             <span className="rw-eyebrow">Household</span>
             <button type="button" className="lp-link-btn" onClick={onSwitchToPlanner}>
-              Edit
+              Open Wizard
             </button>
           </div>
           <div className="lp-tabs" role="group" aria-label="Example household">
@@ -632,8 +491,14 @@ export function ResearchView({
             ))}
           </div>
           <div className="rw-hh-meta">
-            Age {household.age}&rarr;{household.retire_age} &middot; {formatYearlyMoney(totalPay)}/yr &middot; {formatYearlyMoney(household.wealth)} saved
+            Age {household.age}&rarr;{household.retire_age} &middot; {formatYearlyMoney(totalPay)}/yr
+            &middot; {formatYearlyMoney(household.wealth)} saved
           </div>
+          {!isDefaultWizardProfile(wizardProfile) && (
+            <div className="rw-wizard-sync">
+              Wizard sync: <strong>{describeProfileBadge(wizardProfile)}</strong>
+            </div>
+          )}
         </div>
 
         <div className="rw-rail-sec">
@@ -669,7 +534,7 @@ export function ResearchView({
           </div>
         </div>
 
-        {/* Categorized Sliders — only 3-4 clean controls visible at a time */}
+        {/* Categorized Parameter Sliders */}
         <div className="rw-rail-sec rw-rail-grow">
           <span className="rw-eyebrow">Parameters</span>
           <div className="rw-cat-tabs" role="tablist" aria-label="Parameter group">
@@ -714,7 +579,7 @@ export function ResearchView({
               </label>
               <label className={`rw-slider ${isMod(scoreCfg.bequest_weight, DEFAULT_SCORE_CONFIG.bequest_weight) ? "is-mod" : ""}`}>
                 <span>Bequest weight &lambda; <b>{scoreCfg.bequest_weight.toFixed(1)}</b></span>
-                <input type="range" min={0} max={3} step={0.2} value={scoreCfg.bequest_weight} onChange={(e) => patchScore("bequest_weight", Number(e.target.value))} />
+                <input type="range" min={0} max={5} step={0.5} value={scoreCfg.bequest_weight} onChange={(e) => patchScore("bequest_weight", Number(e.target.value))} />
               </label>
               <label className={`rw-slider ${isMod(maxShortShare, DEFAULT_MAX_SHORT_SHARE) ? "is-mod" : ""}`}>
                 <span>Shortfall cap <b>{formatPct(maxShortShare)}</b></span>
@@ -788,7 +653,7 @@ export function ResearchView({
           )}
         </div>
 
-        {/* Quiet single-line Monte Carlo footer */}
+        {/* Compact Monte Carlo Seed Footer */}
         <div className="rw-rail-foot">
           <div className="rw-rail-row">
             <span className="rw-mc-summary">
@@ -823,13 +688,13 @@ export function ResearchView({
 
       {/* ==================== RIGHT WORKSPACE ==================== */}
       <section className="rw-main">
-        {/* Clean 4-Metric End-User Output Strip (Zero subtitle clutter) */}
+        {/* Live 4-Metric Output Strip */}
         <div className={`rw-kpi-bar ${recLoading || loading ? "is-loading" : ""}`}>
           <div className="rw-kpi-item">
             <span className="rw-kpi-lbl">Save this year</span>
             <div className="rw-kpi-row">
               <strong>{p ? formatYearlyMoney(Math.abs(p.save)) : "—"}</strong>
-              <span className="rw-kpi-unit">{r ? `${Math.round(r.saving_rate * 100)}%` : ""}</span>
+              <span className="rw-kpi-unit">{p ? `${Math.round(Math.abs(p.saving_rate_used) * 100)}%` : ""}</span>
               {saveDelta && <span className="rw-delta">{saveDelta}</span>}
             </div>
           </div>
@@ -861,15 +726,14 @@ export function ResearchView({
           </div>
         </div>
 
-        {/* Clean 5-tab bar */}
-        <nav className="rw-tabs" role="tablist" aria-label="Research views">
+        {/* Clean 4-Tab Bar (Process-First Academic Workbench) */}
+        <nav className="rw-tabs" role="tablist" aria-label="Research workbench views">
           {(
             [
-              ["overview", "Overview"],
-              ["formulas", "Formulas"],
-              ["search", "Policy Search"],
-              ["sources", "Theory & Sources"],
-              ["audit", "Audit Ledger"],
+              ["mc", "Monte Carlo Engine"],
+              ["top3", "Top 3 & Policy Search"],
+              ["formulas", "Formulas & Theory"],
+              ["calibration", "Calibration & Sensitivity"],
             ] as [ResearchTab, string][]
           ).map(([id, label]) => (
             <button
@@ -885,255 +749,67 @@ export function ResearchView({
           ))}
         </nav>
 
-        {/* ==================== TAB 1: OVERVIEW (ONE BIG CHART + INTERACTIVE FLOW) ==================== */}
-        {tab === "overview" && (
-          <div className="rw-body">
-            <div className="rw-chart-section">
-              <div className="rw-chart-top">
-                <div className="lp-mini-toggle" role="group" aria-label="Chart focus">
-                  <button type="button" aria-pressed={chartMode === "wealth"} onClick={() => setChartMode("wealth")}>
-                    Savings
-                  </button>
-                  <button type="button" aria-pressed={chartMode === "income"} onClick={() => setChartMode("income")}>
-                    Income &amp; 5510
-                  </button>
-                  <button type="button" aria-pressed={chartMode === "glide"} onClick={() => setChartMode("glide")}>
-                    Stock Share
-                  </button>
-                </div>
-                <span className="rw-chart-meta">
-                  {presetName} &middot;{" "}
-                  {hasOverrides ? "Dashed line = baseline defaults" : `${nPaths.toLocaleString("en-US")} unseen futures`}
-                </span>
-              </div>
+        {/* ==================== TAB 1: MONTE CARLO ENGINE ==================== */}
+        {tab === "mc" && (
+          <MonteCarloTab
+            dark={dark}
+            household={household}
+            presetName={presetName}
+            market={market}
+            payActive={payActive}
+            scoreCfg={scoreCfg}
+            seed={seed}
+            nPaths={nPaths}
+            maxShortShare={maxShortShare}
+            hasOverrides={hasOverrides}
+            rec={rec}
+            baselineRec={baselineRec}
+            mc={mc}
+            mcLoading={mcLoading}
+            selectedPath={selectedPath}
+            onSelectPath={onSelectPath}
+          />
+        )}
 
-              {heroChart ? (
+        {/* ==================== TAB 2: TOP 3 TRAJECTORIES & POLICY SEARCH ==================== */}
+        {tab === "top3" && (
+          <TopPoliciesTab
+            dark={dark}
+            household={household}
+            seed={seed}
+            maxShortShare={maxShortShare}
+            effectivePensionPct={effectivePensionPct}
+            rec={rec}
+            mc={mc}
+            onTryBeta99={() => patchScore("beta", 0.99)}
+          />
+        )}
+
+        {/* ==================== TAB 3: FORMULAS & THEORY ==================== */}
+        {tab === "formulas" && (
+          <div className="rw-body rw-stack">
+            {/* Merton vs Human Capital (CGM) Interactive Benchmark */}
+            <div className="rw-subsec">
+              <div className="rw-bar-meta">
+                <span className="rw-eyebrow">
+                  Theoretical equity benchmark: Merton (1969) vs. Human Capital (CGM 2005 intuition) vs. Our Rule
+                </span>
+                {rec?.theory_shares && (
+                  <span className="rw-chart-meta">
+                    Merton w* = {Math.round(Math.min(1, Math.max(0, rec.theory_shares.merton)) * 100)}% at γ = {scoreCfg.gamma.toFixed(1)}
+                  </span>
+                )}
+              </div>
+              {theoryChart ? (
                 <PlotlyChart
-                  data={heroChart.data}
-                  layout={heroChart.layout}
-                  ariaLabel={`Live ${chartMode} chart`}
+                  data={theoryChart.data}
+                  layout={theoryChart.layout}
+                  ariaLabel="Merton and human capital stock share comparison"
                 />
               ) : (
                 <div className="lp-skeleton" />
               )}
-            </div>
 
-            {/* Quiet 5-Step Pipeline — click any step to peek at its formula */}
-            <div className="rw-flow-section">
-              <div className="rw-flow-head">
-                <span className="rw-eyebrow">Calculation flow &mdash; click a step to inspect</span>
-                {activeStage && (
-                  <button type="button" className="lp-link-btn" onClick={() => setActiveStage(null)}>
-                    Close
-                  </button>
-                )}
-              </div>
-
-              <div className="rw-steps">
-                {(
-                  [
-                    ["income", "1. Income", `${formatYearlyMoney(totalPay)} → ${formatPct(effectivePensionPct)}`],
-                    ["policy", "2. Policy", r ? `Save ${Math.round(r.saving_rate * 100)}% · ${formatGlide(r.glide_start)}` : "—"],
-                    ["budget", "3. Markets", `${formatPct(market.equity_mean)} BIST / ${formatPct(market.safe_return)} DİBS`],
-                    ["crra", "4. Scoring", `γ=${scoreCfg.gamma.toFixed(1)}, β=${scoreCfg.beta.toFixed(2)}`],
-                    ["plan", "5. Output", ret ? `${formatMoney(ret.wealth_p50)} at ${household.retire_age}` : "—"],
-                  ] as [PipelineStage, string, string][]
-                ).map(([id, label, val], idx) => (
-                  <div key={id} className="rw-step-wrap">
-                    {idx > 0 && <span className="rw-step-sep" aria-hidden="true">&rarr;</span>}
-                    <button
-                      type="button"
-                      className={`rw-step-btn ${activeStage === id ? "is-active" : ""}`}
-                      onClick={() => setActiveStage((cur) => (cur === id ? null : id))}
-                    >
-                      <span>{label}</span>
-                      <strong>{val}</strong>
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              {activeStage && (
-                <div className="rw-peek">
-                  <StandardFormula id={stageMeta[activeStage].formula} />
-                  <dl className="rw-kv-list">
-                    {stageMeta[activeStage].facts.map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
-                        <dd>{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ==================== TAB 2: FORMULAS (PURE MATH + LIVE VALUES, ZERO PROSE WALLS) ==================== */}
-        {tab === "formulas" && (
-          <div className="rw-body rw-formula-list">
-            {formulaRows.map((row) => (
-              <div key={row.id} className="rw-formula-row">
-                <div className="rw-formula-left">
-                  <StandardFormula id={row.id} />
-                </div>
-                <div className="rw-formula-right">
-                  <dl className="rw-kv-list">
-                    {row.values.map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
-                        <dd>{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <details className="rw-why">
-                    <summary>Why this choice?</summary>
-                    <p>{row.why}</p>
-                  </details>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* ==================== TAB 3: POLICY SEARCH (35 RULES) ==================== */}
-        {tab === "search" && (
-          <div className="rw-body rw-stack">
-            <div className="rw-bar-meta">
-              <span>
-                <strong>{rec?.search.n_feasible ?? 0} / {rec?.search.n_candidates ?? 35}</strong> feasible (&le; {formatPct(maxShortShare)} short) &middot; Search seed <code>{rec?.search.search_seed ?? seed}</code> &rarr; Fresh <code>{rec?.search.fresh_seed ?? seed + 1000003}</code> &middot; {rec ? `${(rec.search.runtime_seconds * 1000).toFixed(0)} ms` : "—"}
-              </span>
-              <details className="rw-why-inline">
-                <summary>Why 5% saving at baseline?</summary>
-                <p>
-                  At &beta; = 0.97 and &lambda; = 0, the 5510 pension already covers ~{formatPct(effectivePensionPct)} of pay.{" "}
-                  <button type="button" className="lp-link-btn" onClick={() => patchScore("beta", 0.99)}>
-                    Try &beta; = 0.99
-                  </button>
-                </p>
-              </details>
-            </div>
-
-            <div className="lp-table-wrap">
-              <table className="rs-heatmap" aria-label="35-candidate policy search grid">
-                <thead>
-                  <tr>
-                    <th>Save \ Glide</th>
-                    {glideStarts.map((g) => (
-                      <th key={g}>
-                        {formatGlide(g)}
-                        <small>{Math.min(100, Math.max(0, g - household.age))}% now</small>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {savingRates.map((sr) => (
-                    <tr key={sr}>
-                      <th>{Math.round(sr * 100)}%</th>
-                      {glideStarts.map((g) => {
-                        const cell = gridMap.get(`${sr.toFixed(4)}_${g}`);
-                        if (!cell) return <td key={g}>—</td>;
-                        const norm =
-                          ceRange.max > ceRange.min
-                            ? (cell.certainty_equivalent - ceRange.min) / (ceRange.max - ceRange.min)
-                            : 0.5;
-                        const heatAlpha = cell.feasible ? 0.08 + norm * 0.28 : 0;
-                        const isInspected =
-                          activeCandidate?.saving_rate === cell.saving_rate &&
-                          activeCandidate?.glide_start === cell.glide_start;
-                        return (
-                          <td key={g}>
-                            <button
-                              type="button"
-                              className={`rs-cell ${cell.selected ? "is-winner" : ""} ${!cell.feasible ? "is-infeasible" : ""} ${isInspected ? "is-inspected" : ""}`}
-                              style={
-                                cell.feasible
-                                  ? {
-                                      backgroundColor: dark
-                                        ? `rgba(52, 211, 153, ${heatAlpha.toFixed(2)})`
-                                        : `rgba(5, 150, 105, ${heatAlpha.toFixed(2)})`,
-                                    }
-                                  : undefined
-                              }
-                              onClick={() =>
-                                setInspectedKey(`${cell.saving_rate.toFixed(4)}_${cell.glide_start}`)
-                              }
-                            >
-                              <span className="rs-cell-ce">
-                                {cell.selected && <span aria-label="Selected winner">&#9733; </span>}
-                                {formatYearlyMoney(cell.certainty_equivalent)}
-                              </span>
-                              <span className="rs-cell-short">
-                                {formatPct(cell.share_paths_short)} short
-                              </span>
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {activeCandidate && (
-              <div className="rs-candidate-bar">
-                <span>
-                  <strong>
-                    {activeCandidate.selected ? "★ Winner: " : "Selected: "}
-                    Save {Math.round(activeCandidate.saving_rate * 100)}%, {formatGlide(activeCandidate.glide_start)}
-                  </strong>
-                  {" "}&middot; CE {formatYearlyMoney(activeCandidate.certainty_equivalent)}/yr ({formatPerMonth(activeCandidate.certainty_equivalent)}/mo) &middot; Score <code>{activeCandidate.score.toFixed(3)}</code> &middot; Short {formatPct(activeCandidate.share_paths_short)}
-                </span>
-                <span className={`lp-tag ${activeCandidate.feasible ? "lp-tag-user" : "lp-tag-review"}`}>
-                  {activeCandidate.feasible ? "Feasible" : "Cut"}
-                </span>
-              </div>
-            )}
-
-            {rec && (
-              <div className="rw-subsec">
-                <span className="rw-eyebrow">Winner vs. fixed baselines (unseen fresh futures)</span>
-                <div className="lp-table-wrap">
-                  <table className="lp-table rw-clean-table">
-                    <thead>
-                      <tr>
-                        <th>Rule</th>
-                        <th>Median at {household.retire_age}</th>
-                        <th>Worst 5%</th>
-                        <th>Shortfall (95% CI)</th>
-                        <th>CRRA CE / yr</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(["recommended", "steady", "age", "cautious"] as const).map((id) => {
-                        const row = rec.comparison[id];
-                        const s = row.summary;
-                        return (
-                          <tr key={id} className={id === "recommended" ? "is-active" : undefined}>
-                            <td><strong>{id === "recommended" ? `★ ${row.name}` : row.name}</strong></td>
-                            <td>{formatMoney(s.median_wealth_at_retirement)}</td>
-                            <td>{formatMoney(s.p5_wealth_at_retirement)}</td>
-                            <td>{formatPct(s.share_paths_short)} <span className="lp-muted-cell">({formatPct(s.share_paths_short_low)}–{formatPct(s.share_paths_short_high)})</span></td>
-                            <td>{s.draft_ce !== undefined ? formatYearlyMoney(s.draft_ce) : "—"}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ==================== TAB 4: THEORY & SOURCES (SCANNABLE, EXPAND ON CLICK) ==================== */}
-        {tab === "sources" && (
-          <div className="rw-body rw-stack">
-            <div className="rw-subsec">
-              <span className="rw-eyebrow">Theoretical lineage</span>
               <div className="rw-lineage">
                 <div className="rw-lin-row">
                   <strong>Merton (1969)</strong>
@@ -1141,18 +817,95 @@ export function ResearchView({
                 </div>
                 <div className="rw-lin-row">
                   <strong>Cocco, Gomes &amp; Maenhout (2005)</strong>
-                  <span>Adds labor income (bond-like human capital) + pension &rarr; age-declining equity glide path.</span>
+                  <span>Adds bond-like labor income + pension &rarr; high equity share when young, de-risking toward retirement.</span>
                 </div>
                 <div className="rw-lin-row">
-                  <strong>Our model</strong>
-                  <span>Bounded search over 35 glide-path rules via Monte Carlo + fresh-path check (instead of continuous Bellman DP).</span>
+                  <strong>Our bounded optimizer</strong>
+                  <span>Evaluates parametric saving (flat, ramp, surplus) &times; glide-path rules on common random numbers + fresh-path validation.</span>
                 </div>
               </div>
             </div>
 
+            {/* Clean Equation Specification Sheet */}
+            <div className="rw-formula-list">
+              {formulaRows.map((row) => (
+                <div key={row.id} className="rw-formula-row">
+                  <div className="rw-formula-left">
+                    <StandardFormula id={row.id} />
+                  </div>
+                  <div className="rw-formula-right">
+                    <dl className="rw-kv-list">
+                      {row.values.map(([k, v]) => (
+                        <div key={k}>
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <details className="rw-why">
+                      <summary>Why this specification?</summary>
+                      <p>{row.why}</p>
+                    </details>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 4: CALIBRATION & SENSITIVITY (REPORT-ALIGNED) ==================== */}
+        {tab === "calibration" && (
+          <div className="rw-body rw-stack">
+            {/* Live One-at-a-Time Sensitivity Table */}
             <div className="rw-subsec">
               <div className="rw-bar-meta">
-                <span className="rw-eyebrow">Rules &amp; parameters &mdash; click any row for rationale &amp; limits</span>
+                <span className="rw-eyebrow">
+                  One-at-a-time sensitivity around baseline defaults (γ=2, β=0.97) · live Python /sensitivity
+                </span>
+                {sensLoading && <span className="rw-chart-meta">Computing stress tests…</span>}
+              </div>
+
+              {sensitivityRows ? (
+                <div className="lp-table-wrap">
+                  <table className="lp-table rw-clean-table">
+                    <thead>
+                      <tr>
+                        <th>Assumption Changed</th>
+                        <th>Recommended Rule</th>
+                        <th>Stock Now</th>
+                        <th>Save / yr</th>
+                        <th>Median @ {household.retire_age}</th>
+                        <th>Shortfall</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sensitivityRows.map((row, idx) => (
+                        <tr key={`${row.group}-${idx}`} className={row.group === "base" ? "is-active" : undefined}>
+                          <td>
+                            <strong>{row.label}</strong>
+                            {row.change && <div className="rw-sens-sub">{row.change}</div>}
+                          </td>
+                          <td>
+                            Save {Math.round(row.saving_rate * 100)}%, {formatGlide(row.glide_start)}
+                          </td>
+                          <td>{Math.round(row.stock_share * 100)}%</td>
+                          <td>{formatYearlyMoney(Math.abs(row.save))}</td>
+                          <td>{formatMoney(row.wealth_at_retirement)}</td>
+                          <td>{formatPct(row.share_short)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="lp-skeleton" />
+              )}
+            </div>
+
+            {/* Report-Ready Calibration & Provenance Matrix */}
+            <div className="rw-subsec">
+              <div className="rw-bar-meta">
+                <span className="rw-eyebrow">Report calibration &amp; provenance &mdash; click any row for rationale &amp; limits</span>
                 <div className="lp-mini-toggle" role="group" aria-label="Filter sources">
                   {(["all", "published", "design", "review"] as const).map((k) => (
                     <button
@@ -1223,77 +976,6 @@ export function ResearchView({
                   </tbody>
                 </table>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* ==================== TAB 5: AUDIT LEDGER (1-LINE ARITHMETIC PROOF) ==================== */}
-        {tab === "audit" && (
-          <div className="rw-body rw-stack">
-            <div className="rw-bar-meta">
-              {inspectedLedgerRow ? (
-                <div className="rw-proof-line">
-                  <strong>Age {inspectedLedgerRow.age}:</strong>{" "}
-                  <code>
-                    ({formatYearlyMoney(inspectedLedgerRow.wealth_start)} + {formatYearlyMoney(inspectedLedgerRow.income)} &minus; {formatYearlyMoney(inspectedLedgerRow.consumption)}) &times; (1 + {(inspectedLedgerRow.portfolio_return * 100).toFixed(2)}%) = <strong>{formatYearlyMoney(inspectedLedgerRow.wealth_end)}</strong>
-                  </code>
-                </div>
-              ) : (
-                <span className="rw-eyebrow">Deterministic expected-return path</span>
-              )}
-              <div className="lp-mini-toggle" role="group" aria-label="Ledger rows">
-                <button type="button" aria-pressed={!showAllLedger} onClick={() => setShowAllLedger(false)}>
-                  Milestones
-                </button>
-                <button type="button" aria-pressed={showAllLedger} onClick={() => setShowAllLedger(true)}>
-                  All {rec?.deterministic_trace?.length ?? ""} yrs
-                </button>
-              </div>
-            </div>
-
-            <div className="lp-table-wrap">
-              <table className="lp-table">
-                <thead>
-                  <tr>
-                    <th>Age</th>
-                    <th>{payActive.path === "teacher" ? "Grade / Title" : "Phase"}</th>
-                    <th>Open W<sub>t</sub></th>
-                    <th>Income Y<sub>t</sub></th>
-                    <th>Need N<sub>t</sub></th>
-                    <th>Spend C<sub>t</sub></th>
-                    <th>Invested</th>
-                    <th>Stock w<sub>t</sub></th>
-                    <th>Return</th>
-                    <th>Close W<sub>t+1</sub></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ledgerRows.map((row) => (
-                    <tr
-                      key={row.age}
-                      className={`${inspectedLedgerRow?.age === row.age ? "is-active" : ""} ${row.age === household.retire_age ? "rs-retire-row" : ""} ${row.shortfall ? "rs-short-row" : ""}`}
-                      onClick={() => setSelectedLedgerAge(row.age)}
-                    >
-                      <td><strong>{row.age}</strong></td>
-                      <td className="lp-muted-cell">
-                        {row.working
-                          ? row.grade
-                            ? `${row.grade}/${row.step} ${row.title === "Specialist teacher" ? "Specialist" : row.title === "Head teacher" ? "Head" : row.title ?? ""}`
-                            : "Working"
-                          : "Retired"}
-                      </td>
-                      <td>{formatYearlyMoney(row.wealth_start)}</td>
-                      <td>{formatYearlyMoney(row.income)}</td>
-                      <td className="lp-muted-cell">{formatYearlyMoney(row.need)}</td>
-                      <td>{formatYearlyMoney(row.consumption)}</td>
-                      <td>{formatYearlyMoney(row.invested)}</td>
-                      <td>{Math.round(row.equity_weight * 100)}%</td>
-                      <td>{(row.portfolio_return * 100).toFixed(2)}%</td>
-                      <td><strong>{formatYearlyMoney(row.wealth_end)}</strong></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           </div>
         )}

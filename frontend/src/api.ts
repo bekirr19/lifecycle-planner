@@ -1,9 +1,15 @@
+import { buildMonteCarloPreview } from "./lib/mcFallback";
 import {
   ExampleHousehold,
+  ExplainRequest,
+  ExplainResponse,
   FALLBACK_EXAMPLE,
   Household,
+  MonteCarloRequest,
+  MonteCarloResponse,
   RecommendRequest,
   RecommendResponse,
+  SensitivityResponse,
   SimulateRequest,
   SimulateResponse,
 } from "./types";
@@ -53,6 +59,14 @@ export function validateHousehold(h: Household): string | null {
   return null;
 }
 
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function postJson<T>(path: string, req: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
@@ -68,7 +82,7 @@ async function postJson<T>(path: string, req: unknown, signal?: AbortSignal): Pr
         : body?.detail
           ? JSON.stringify(body.detail)
           : `Simulator returned HTTP ${res.status}`;
-    throw new Error(detail);
+    throw new HttpError(res.status, detail);
   }
   return (await res.json()) as T;
 }
@@ -83,6 +97,73 @@ export function fetchRecommendation(
   signal?: AbortSignal
 ): Promise<RecommendResponse> {
   return postJson<RecommendResponse>("/recommend", req, signal);
+}
+
+/** Returns one real simulated future year-by-year from the Python engine. */
+export function fetchExplain(
+  req: ExplainRequest,
+  signal?: AbortSignal
+): Promise<ExplainResponse> {
+  return postJson<ExplainResponse>("/explain", req, signal);
+}
+
+/** One-at-a-time sensitivity analysis from the Python engine. */
+export function fetchSensitivity(
+  req: RecommendRequest,
+  signal?: AbortSignal
+): Promise<SensitivityResponse> {
+  return postJson<SensitivityResponse>("/sensitivity", req, signal);
+}
+
+/**
+ * Fetches Top 3 trajectories, sample spaghetti paths, histograms, and single-path trace.
+ * Calls Bekir's finalized `POST /monte-carlo` first; if the backend hasn't deployed it yet (404/405),
+ * transparently falls back to real `POST /explain` + deterministic seeded preview from `rec`.
+ */
+export async function fetchMonteCarlo(
+  req: MonteCarloRequest,
+  rec: RecommendResponse | null,
+  signal?: AbortSignal
+): Promise<MonteCarloResponse> {
+  try {
+    const live = await postJson<MonteCarloResponse>("/monte-carlo", req, signal);
+    return { ...live, source: "backend" };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    const isNotFound = err instanceof HttpError && (err.status === 404 || err.status === 405);
+    if (!isNotFound || !rec) throw err;
+
+    // Fetch real stochastic path from existing Python POST /explain
+    const explainPath =
+      req.path !== null && req.path !== undefined
+        ? Math.min(Math.max(0, req.path), Math.max(0, req.n_paths - 1))
+        : 0;
+    let explainData: ExplainResponse | null = null;
+    try {
+      explainData = await fetchExplain(
+        {
+          household: req.household,
+          pay_scenario: req.pay_scenario,
+          seed: req.seed,
+          n_paths: req.n_paths,
+          max_short_share: req.max_short_share,
+          overrides: req.overrides,
+          path: explainPath,
+        },
+        signal
+      );
+    } catch (exErr) {
+      if (exErr instanceof DOMException && exErr.name === "AbortError") throw exErr;
+    }
+
+    return buildMonteCarloPreview({
+      household: req.household,
+      rec,
+      explain: explainData,
+      requestedPath: req.path ?? null,
+      nSamplePaths: req.n_sample_paths ?? 25,
+    });
+  }
 }
 
 export async function fetchExampleHouseholds(): Promise<ExampleHousehold[]> {
