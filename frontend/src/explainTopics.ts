@@ -692,7 +692,7 @@ export function buildGovernanceRows(params: {
       links: [
         {
           label: "TÜİK Financial Returns, June 2026",
-          href: "https://www.bloomberght.com/haziran-da-en-yuksek-reel-getiri-dibs-te-oldu-3782279",
+          href: "https://veriportali.tuik.gov.tr/tr/press/58221",
         },
       ],
     },
@@ -780,8 +780,8 @@ export function buildGovernanceRows(params: {
       whoDecided: "TÜİK 2025 data + our choice of basic items (editable by user)",
       rationale: "TÜİK 2025 spending per equivalent adult (33,521 TL a month × 41.5% basic items, in November 2026 prices) × family size (adult 1, partner 0.5, child 0.3), plus the family's own rent or home loan, plus car or public transport costs. It does not depend on pay.",
       links: [
-        { label: "TÜİK spending per adult (Diken)", href: "https://www.diken.com.tr/naki-bakir-tuketimin-agirlik-merkezi-zorunlu-harcamalara-kaymaya-devam-ediyor/" },
-        { label: "TÜİK spending shares (CNBC-e)", href: "https://www.cnbce.com/veriler/tuik-son-tabloyu-acikladi-konut-kira-ulastirma-hangi-kaleme-ne-kadar-harcadik-h30893" },
+        { label: "TÜİK spending per adult", href: "https://veriportali.tuik.gov.tr/tr/press/58010" },
+        { label: "TÜİK spending shares", href: "https://veriportali.tuik.gov.tr/tr/press/58010" },
       ],
       limitation: `Leaves out buying a car or home, restaurants, tobacco, leisure and insurance. All child costs end simultaneously after ${mk.child_years} years.`,
     },

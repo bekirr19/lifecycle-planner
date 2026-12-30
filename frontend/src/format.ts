@@ -272,7 +272,7 @@ export function buildAssumptionRows(params: {
       links: [
         {
           label: "TÜİK, June 2026 (BloombergHT)",
-          href: "https://www.bloomberght.com/haziran-da-en-yuksek-reel-getiri-dibs-te-oldu-3782279",
+          href: "https://veriportali.tuik.gov.tr/tr/press/58221",
         },
       ],
     },
