@@ -43,10 +43,7 @@ const SOURCE_LABELS: Record<SourceKind, string> = {
 };
 
 export function App() {
-  const [dark, setDark] = useState<boolean>(() =>
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-color-scheme: dark)").matches
-  );
+  const [dark, setDark] = useState<boolean>(false); // light by default
   const [examples, setExamples] = useState<ExampleHousehold[]>([FALLBACK_EXAMPLE]);
   const [activePresetKey, setActivePresetKey] = useState<string>("teacher");
   const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);

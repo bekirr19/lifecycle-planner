@@ -173,6 +173,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
 
+### 30.12.2026 — Bekir — Uygulama açık temayla başlıyor
+- **Ne değişti:** Bütün sayfalar açık (light) temayla açılıyor. Önceden bilgisayarın temasına bakıyordu. Sağ üstteki tema düğmesi duruyor; seçim kaydedilmiyor.
+- **Neden:** Bekir'in isteği.
+- **Dosyalar:** `frontend/src/App.tsx`, `frontend/src/WorkspaceApp.tsx`, `frontend/src/planner/PlannerPage.tsx`
+- **PR:** #24
+- **Açık kalan / dikkat:** yok
+
 ### 30.12.2026 — Bekir — Arayüz düzeltmeleri ve aynı anda gelen istekler
 - **Ne değişti (arayüz):** Son kontrolde bulunan 10 madde düzeltildi.
     - Müşteri ekranından γ, β, λ kalktı; Research ekranında duruyorlar.
