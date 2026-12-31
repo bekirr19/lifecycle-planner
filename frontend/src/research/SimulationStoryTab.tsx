@@ -175,6 +175,7 @@ export function SimulationStoryTab({
       },
       yaxis: {
         ticksuffix: ySuffix,
+        automargin: true,
         ...(yRange ? { range: yRange } : { rangemode: "tozero" }),
         gridcolor: grid,
         zerolinecolor: grid,

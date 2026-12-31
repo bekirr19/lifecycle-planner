@@ -176,6 +176,7 @@ export function MonteCarloTab({
       },
       yaxis: {
         ticksuffix: yTick,
+        automargin: true,
         rangemode: "tozero",
         gridcolor: grid,
         zerolinecolor: grid,

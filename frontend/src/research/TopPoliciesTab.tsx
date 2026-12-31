@@ -128,6 +128,7 @@ export function TopPoliciesTab({
       },
       yaxis: {
         ticksuffix: yTick,
+        automargin: true,
         ...(yRange ? { range: yRange } : { rangemode: "tozero" }),
         gridcolor: grid,
         zerolinecolor: grid,

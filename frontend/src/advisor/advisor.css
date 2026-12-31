@@ -1245,11 +1245,18 @@
 }
 
 .adv-range-ticks {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  height: 16px;
   font-size: 11px;
   color: var(--lp-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* The thumb is 16px wide, so its centre travels from 8px to 100% - 8px */
+.adv-range-ticks span {
+  position: absolute;
+  left: calc(8px + var(--tick) * (100% - 16px));
+  transform: translateX(-50%);
 }
 
 .adv-timeline-card {

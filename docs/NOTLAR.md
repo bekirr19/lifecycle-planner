@@ -173,6 +173,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
 
+### 31.12.2026 — Bekir — PR 25'te iki görsel düzeltme
+- **Ne değişti:** Timeline adımında kaydırıcıların altındaki yaş etiketleri artık kaydırıcının o yaşta durduğu yere denk geliyor. Research Workbench grafiklerinde sol eksen boşluğu etikete göre açılıyor; `1000k TL` artık `000k TL` diye kesilmiyor.
+- **Neden:** Etiketler eşit aralıkla diziliyordu, "60" yazan yer aslında 55'ti. Sol boşluk uzun etiketlere yetmiyordu.
+- **Dosyalar:** `frontend/src/advisor/AdvisorWizard.tsx`, `frontend/src/advisor/advisor.css`, `frontend/src/research/SimulationStoryTab.tsx`, `frontend/src/research/MonteCarloTab.tsx`, `frontend/src/research/TopPoliciesTab.tsx`
+- **PR:** #25 üzerine
+- **Açık kalan / dikkat:** Model ve API değişmedi.
+
 ### 30.12.2026 — Ömer — 6 adımlı son kullanıcı Wizard'ı, tıklanabilir Monte Carlo Path Drawer ve How It Works hikâyesi
 - **Ne değişti:**
     - **Customer Advisor Wizard (`AdvisorWizard.tsx`, `advisor.css`):** 3 uzun ve yoğun ekran yerine her adımı tek ekrana sığan **6 sakin mikro adım** (`1. Career → 2. Timeline → 3. Income → 4. Home → 5. Risk → 6. Safety`), ikonlu kartlar, 3 renkli canlı yaşam çizelgesi, tek tık çocuk pill'leri ve `Just me / Me + partner` seçici eklendi. Tüm parasal alanlar `k TL` yerine gerçek `TL` (`86,750 TL / mo`) ile yazılır hale getirildi; serbest yazma/silme sırasında yuvarlama/imleç sıçramasını önleyen `TLNumberInput` ve `IntDraftInput` bileşenleri eklendi. Plan ekranındaki üst profil pill'leri 4 adıma (`Career`, `Income`, `Home`, `Style`) bağlandı.

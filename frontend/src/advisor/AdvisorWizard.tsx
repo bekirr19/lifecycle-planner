@@ -1,4 +1,4 @@
-import { ReactNode, useState } from "react";
+import { CSSProperties, ReactNode, useState } from "react";
 import { needToday } from "../format";
 import { describeProfileBadge } from "../lib/wizardProfile";
 import {
@@ -149,6 +149,23 @@ function IntDraftInput({
         }
       }}
     />
+  );
+}
+
+/**
+ * Age labels under a range slider, each placed where the thumb stands at that value.
+ * The minimum is always shown; labels that would collide with it are dropped.
+ */
+function RangeTicks({ min, max, ticks }: { min: number; max: number; ticks: number[] }) {
+  const shown = [min, ...ticks.filter((t) => t >= min + 3 && t <= max)];
+  return (
+    <div className="adv-range-ticks" aria-hidden="true">
+      {shown.map((t) => (
+        <span key={t} style={{ "--tick": (t - min) / (max - min) } as CSSProperties}>
+          {t}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -541,12 +558,7 @@ export function AdvisorWizard({
                     value={household.age}
                     onChange={(e) => setInt("age", Number(e.target.value))}
                   />
-                  <div className="adv-range-ticks">
-                    <span>20</span>
-                    <span>35</span>
-                    <span>50</span>
-                    <span>65</span>
-                  </div>
+                  <RangeTicks min={20} max={68} ticks={[20, 35, 50, 65]} />
                 </div>
 
                 <div className="adv-big-slider">
@@ -563,12 +575,7 @@ export function AdvisorWizard({
                     value={household.retire_age}
                     onChange={(e) => setInt("retire_age", Number(e.target.value))}
                   />
-                  <div className="adv-range-ticks">
-                    <span>{Math.max(45, household.age)}</span>
-                    <span>60</span>
-                    <span>65</span>
-                    <span>75</span>
-                  </div>
+                  <RangeTicks min={Math.max(45, household.age)} max={75} ticks={[55, 60, 65, 70, 75]} />
                 </div>
               </div>
 
