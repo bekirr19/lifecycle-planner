@@ -173,6 +173,13 @@ Her değişiklikte **en üste** yeni bir kayıt ekle (en yeni üstte). PR açark
 - **Açık kalan / dikkat:** ... (yoksa "yok")
 ```
 
+### 31.12.2026 — Bekir — Sihirbaz bir kez doldurulunca tekrar sorulmuyor
+- **Ne değişti:** Sihirbaz bitirildikten sonra Research Workbench'ten Customer Advisor'a dönünce girilen bilgilerle hazır plan açılıyor. Yarıda bırakılan sihirbaz kaldığı adımdan devam ediyor. Research'teki "Open Wizard" bağlantısı formu yine açıyor.
+- **Neden:** Bekir'in isteği. Sihirbazın durumu her sekme geçişinde sıfırlanıyordu.
+- **Dosyalar:** `frontend/src/WorkspaceApp.tsx`, `frontend/src/advisor/AdvisorExperience.tsx`
+- **PR:** #25 üzerine
+- **Açık kalan / dikkat:** Sayfa yenilenirse bilgiler sıfırlanır (önceden de öyleydi).
+
 ### 31.12.2026 — Bekir — PR 25'te iki görsel düzeltme
 - **Ne değişti:** Timeline adımında kaydırıcıların altındaki yaş etiketleri artık kaydırıcının o yaşta durduğu yere denk geliyor. Research Workbench grafiklerinde sol eksen boşluğu etikete göre açılıyor; `1000k TL` artık `000k TL` diye kesilmiyor.
 - **Neden:** Etiketler eşit aralıkla diziliyordu, "60" yazan yer aslında 55'ti. Sol boşluk uzun etiketlere yetmiyordu.

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { ExplainTopicId, ResearchSectionId } from "../explainTopics";
 import {
   ExampleHousehold,
@@ -11,7 +10,11 @@ import {
 import { AdvisorPlanView } from "./AdvisorPlanView";
 import { AdvisorWizard, WizardStep } from "./AdvisorWizard";
 
+export type AdvisorStage = "wizard" | "plan";
+
 interface AdvisorExperienceProps {
+  stage: AdvisorStage;
+  step: WizardStep;
   dark: boolean;
   examples: ExampleHousehold[];
   presetKey: string;
@@ -23,6 +26,8 @@ interface AdvisorExperienceProps {
   recLoading: boolean;
   validationError: string | null;
   error: string | null;
+  onChangeStage: (stage: AdvisorStage) => void;
+  onChangeStep: (step: WizardStep) => void;
   onSelectPreset: (ex: ExampleHousehold) => void;
   onChangeHousehold: (next: Household) => void;
   onChangePayScenario: (id: PayScenarioId) => void;
@@ -32,6 +37,8 @@ interface AdvisorExperienceProps {
 }
 
 export function AdvisorExperience({
+  stage,
+  step,
   dark,
   examples,
   presetKey,
@@ -43,6 +50,8 @@ export function AdvisorExperience({
   recLoading,
   validationError,
   error,
+  onChangeStage,
+  onChangeStep,
   onSelectPreset,
   onChangeHousehold,
   onChangePayScenario,
@@ -50,9 +59,6 @@ export function AdvisorExperience({
   onInspect,
   onOpenResearch,
 }: AdvisorExperienceProps) {
-  const [stage, setStage] = useState<"wizard" | "plan">("wizard");
-  const [step, setStep] = useState<WizardStep>(1);
-
   if (stage === "wizard") {
     return (
       <AdvisorWizard
@@ -64,13 +70,13 @@ export function AdvisorExperience({
         wizardProfile={wizardProfile}
         rec={rec}
         validationError={validationError}
-        onChangeStep={setStep}
+        onChangeStep={onChangeStep}
         onSelectPreset={onSelectPreset}
         onChangeHousehold={onChangeHousehold}
         onChangePayScenario={onChangePayScenario}
         onChangeProfile={onChangeProfile}
         onComplete={() => {
-          setStage("plan");
+          onChangeStage("plan");
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
       />
@@ -88,8 +94,8 @@ export function AdvisorExperience({
       recLoading={recLoading}
       error={error}
       onEditStep={(targetStep) => {
-        setStep(targetStep);
-        setStage("wizard");
+        onChangeStep(targetStep);
+        onChangeStage("wizard");
         window.scrollTo({ top: 0, behavior: "smooth" });
       }}
       onChangeHousehold={onChangeHousehold}

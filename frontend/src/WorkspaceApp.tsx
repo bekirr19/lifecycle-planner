@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AdvisorExperience } from "./advisor/AdvisorExperience";
+import { AdvisorExperience, AdvisorStage } from "./advisor/AdvisorExperience";
+import { WizardStep } from "./advisor/AdvisorWizard";
 import "./advisor/advisor.css";
 import {
   fetchExampleHouseholds,
@@ -85,6 +86,11 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
   const [mcLoading, setMcLoading] = useState(false);
   const mcAbortRef = useRef<AbortController | null>(null);
 
+  // Kept here, not in AdvisorExperience, so a visit to the Research Workbench does not restart the wizard
+  const [advisorStage, setAdvisorStage] = useState<AdvisorStage>("wizard");
+  const [wizardStep, setWizardStep] = useState<WizardStep>(1);
+  const [wizardDone, setWizardDone] = useState(false);
+
   const [explainTopic, setExplainTopic] = useState<ExplainTopicId | null>(null);
   const [targetResearchSection, setTargetResearchSection] = useState<ResearchSectionId | null>(null);
 
@@ -114,6 +120,12 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
   }, []);
 
   const validationError = useMemo(() => validateHousehold(household), [household]);
+
+  // Once the wizard has been completed, coming back from Research always lands on the plan
+  useEffect(() => {
+    if (mode === "research" && wizardDone && !validationError) setAdvisorStage("plan");
+  }, [mode, wizardDone, validationError]);
+
   const sanitizedOverrides = useMemo(() => cleanOverrides(overrides), [overrides]);
   const hasOverrides =
     sanitizedOverrides !== undefined ||
@@ -323,6 +335,11 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
     setMaxShortShare(DEFAULT_MAX_SHORT_SHARE);
   }
 
+  function handleAdvisorStage(next: AdvisorStage) {
+    setAdvisorStage(next);
+    if (next === "plan") setWizardDone(true);
+  }
+
   function handleOpenResearch(section?: ResearchSectionId) {
     if (section) setTargetResearchSection(section);
     onChangeMode("research");
@@ -400,6 +417,10 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
 
       {mode === "planner" ? (
         <AdvisorExperience
+          stage={advisorStage}
+          step={wizardStep}
+          onChangeStage={handleAdvisorStage}
+          onChangeStep={setWizardStep}
           dark={dark}
           examples={examples}
           presetKey={activePreset?.key ?? ""}
@@ -450,7 +471,12 @@ export function WorkspaceApp({ mode, onChangeMode }: WorkspaceAppProps) {
           onChangeOverrides={setOverrides}
           onSelectPath={setSelectedPath}
           onResetOverrides={handleResetOverrides}
-          onSwitchToPlanner={() => onChangeMode("planner")}
+          onSwitchToPlanner={() => {
+            // "Open Wizard" asks for the form itself, even after it was completed
+            setAdvisorStage("wizard");
+            setWizardStep(1);
+            onChangeMode("planner");
+          }}
         />
       )}
 
