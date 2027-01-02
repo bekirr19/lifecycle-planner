@@ -3,6 +3,8 @@ declare module "plotly.js-basic-dist-min" {
     type?: "scatter" | "bar";
     mode?: string;
     name?: string;
+    meta?: unknown;
+    customdata?: unknown[];
     x?: (number | string)[];
     y?: number[];
     width?: number | number[];
@@ -28,6 +30,24 @@ declare module "plotly.js-basic-dist-min" {
     showlegend?: boolean;
   }
 
+  export interface PlotlyClickPoint {
+    x?: number | string;
+    y?: number | string;
+    curveNumber?: number;
+    pointIndex?: number;
+    pointNumber?: number;
+    data?: PlotlyTrace;
+  }
+
+  export interface PlotlyClickEvent {
+    points: PlotlyClickPoint[];
+  }
+
+  export interface PlotlyHTMLElement extends HTMLElement {
+    on?: (event: string, handler: (data: PlotlyClickEvent) => void) => void;
+    removeAllListeners?: (event: string) => void;
+  }
+
   export interface PlotlyLayout {
     autosize?: boolean;
     width?: number;
@@ -37,6 +57,7 @@ declare module "plotly.js-basic-dist-min" {
     plot_bgcolor?: string;
     font?: { family?: string; color?: string; size?: number };
     hovermode?: "x unified" | "closest" | "x" | false;
+    hoverdistance?: number;
     hoverlabel?: {
       bgcolor?: string;
       bordercolor?: string;
@@ -72,8 +93,8 @@ declare module "plotly.js-basic-dist-min" {
       data: PlotlyTrace[],
       layout?: PlotlyLayout,
       config?: PlotlyConfig
-    ): Promise<HTMLElement>;
-    relayout(root: HTMLElement, update: Partial<PlotlyLayout>): Promise<HTMLElement>;
+    ): Promise<PlotlyHTMLElement>;
+    relayout(root: HTMLElement, update: Partial<PlotlyLayout>): Promise<PlotlyHTMLElement>;
     purge(root: HTMLElement): void;
     Plots: {
       resize(root: HTMLElement): void;

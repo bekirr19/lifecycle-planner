@@ -1059,6 +1059,354 @@
   color: var(--lp-muted);
 }
 
+/* ==================== FOCUSED 6-STEP CONSUMER WIZARD ==================== */
+.adv-wizard-focused {
+  max-width: 740px;
+  gap: 16px;
+}
+
+.adv-progress-top {
+  display: grid;
+  gap: 10px;
+}
+
+.adv-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.adv-step-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.adv-step-dots {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.adv-dot-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--lp-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.adv-dot-btn:hover {
+  background: var(--lp-soft);
+  color: var(--lp-fg);
+}
+
+.adv-dot-btn.is-done {
+  color: var(--lp-accent);
+  font-weight: 600;
+}
+
+.adv-dot-btn.is-current {
+  background: var(--lp-accent-soft);
+  border-color: var(--lp-accent-border);
+  color: var(--lp-accent);
+  font-weight: 700;
+}
+
+.adv-progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--lp-soft);
+  overflow: hidden;
+}
+
+.adv-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--lp-accent);
+  transition: width 0.28s ease;
+}
+
+.adv-card-calm {
+  border-radius: 20px;
+}
+
+.adv-head-center {
+  text-align: center;
+  justify-items: center;
+}
+
+.adv-head-center h1 {
+  font-size: 25px;
+}
+
+.adv-choice-icon {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 16px;
+}
+
+.adv-choice-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.adv-choice-icon-top {
+  justify-items: center;
+  text-align: center;
+  padding: 16px 12px;
+  gap: 6px;
+}
+
+.adv-choice-inline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+}
+
+.adv-icon-badge {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--lp-card);
+  border: 1px solid var(--lp-border);
+  color: var(--lp-muted);
+  flex: none;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.adv-choice-card.is-selected .adv-icon-badge {
+  background: var(--lp-accent);
+  border-color: var(--lp-accent);
+  color: var(--lp-accent-fg);
+}
+
+.adv-example-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--lp-border);
+  font-size: 12.5px;
+  color: var(--lp-muted);
+}
+
+/* Step 2: Big consumer sliders & life timeline bar */
+.adv-slider-stack {
+  display: grid;
+  gap: 20px;
+}
+
+.adv-big-slider {
+  display: grid;
+  gap: 8px;
+}
+
+.adv-big-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adv-big-slider-head span {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--lp-fg);
+}
+
+.adv-big-slider-head strong {
+  font-size: 19px;
+  font-weight: 780;
+  color: var(--lp-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.adv-big-slider input[type="range"],
+.adv-money-block input[type="range"] {
+  width: 100%;
+  accent-color: var(--lp-accent);
+  cursor: pointer;
+}
+
+.adv-range-ticks {
+  position: relative;
+  height: 16px;
+  font-size: 11px;
+  color: var(--lp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The thumb is 16px wide, so its centre travels from 8px to 100% - 8px */
+.adv-range-ticks span {
+  position: absolute;
+  left: calc(8px + var(--tick) * (100% - 16px));
+  transform: translateX(-50%);
+}
+
+.adv-timeline-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--lp-bg);
+  border: 1px solid var(--lp-border);
+}
+
+.adv-timeline-bar {
+  display: flex;
+  height: 11px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--lp-soft);
+}
+
+.adv-tl-worked { background: #64748b; border-radius: 999px; }
+.adv-tl-grow { background: var(--lp-accent); border-radius: 999px; }
+.adv-tl-retire { background: var(--lp-blue); border-radius: 999px; }
+
+.adv-timeline-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--lp-muted);
+}
+
+.adv-timeline-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.adv-timeline-legend b {
+  color: var(--lp-fg);
+}
+
+.adv-service-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--lp-border);
+  font-size: 12.2px;
+  color: var(--lp-muted);
+}
+
+.adv-service-inline input {
+  width: 60px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--lp-border);
+  background: var(--lp-card);
+  color: var(--lp-fg);
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.adv-service-inline em {
+  font-style: normal;
+  font-size: 11.5px;
+}
+
+/* Step 3: Real TL money blocks & earner switch */
+.adv-money-block {
+  display: grid;
+  gap: 8px;
+}
+
+.adv-num-lg input {
+  height: 46px;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.adv-earner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--lp-bg);
+  border: 1px solid var(--lp-border);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adv-partner-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--lp-bg);
+  border: 1px solid var(--lp-border);
+}
+
+.adv-quick-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Step 4: Single-tap children pills */
+.adv-num-pills {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.adv-num-pills button {
+  height: 44px;
+  border-radius: 10px;
+  border: 1.5px solid var(--lp-border);
+  background: var(--lp-bg);
+  color: var(--lp-fg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.adv-num-pills button:hover {
+  border-color: var(--lp-accent-border);
+}
+
+.adv-num-pills button.is-active {
+  border-color: var(--lp-accent);
+  background: var(--lp-accent-soft);
+  color: var(--lp-accent);
+}
+
+.adv-adjust-panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--lp-bg);
+  border: 1px solid var(--lp-border);
+}
+
 /* ==================== ADVISOR RESPONSIVE ==================== */
 @media (max-width: 960px) {
   .adv-hero-grid,

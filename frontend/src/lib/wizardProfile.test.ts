@@ -4,6 +4,7 @@ import {
   deriveSavingRateByAge,
   describeProfileBadge,
   describeRulePlain,
+  describeSavingScheduleLive,
   formatSavingSchedule,
   modelToWizardProfile,
   wizardProfileToModel,
@@ -108,6 +109,25 @@ describe("Time-varying saving descriptions and saving_rate_by_age derivation", (
     );
     expect(retiredMsg).toContain("4% of your savings");
     expect(retiredMsg).not.toContain("working years");
+
+    const liveRamp = describeSavingScheduleLive(
+      "ramp",
+      { start: 0, end: 0.15 },
+      0.0439,
+      { age: 35, service_start_age: 23, retire_age: 65 }
+    );
+    expect(liveRamp.headline).toBe("4.4% now → 15% at 64");
+    expect(liveRamp.detail).toContain("age 23");
+
+    // Also computes cleanly when backend top3 omits top-level saving_rate
+    const liveRampNoRate = describeSavingScheduleLive(
+      "ramp",
+      { start: 0, end: 0.15 },
+      undefined,
+      { age: 35, service_start_age: 23, retire_age: 65 }
+    );
+    expect(liveRampNoRate.headline).toBe("4.4% now → 15% at 64");
+    expect(liveRampNoRate.headline).not.toContain("NaN");
   });
 
   it("uses backend saving_rate_by_age when supplied and falls back cleanly otherwise", () => {

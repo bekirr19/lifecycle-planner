@@ -415,20 +415,26 @@ export function AdvisorPlanView({
                 {household.retire_age}
               </strong>
             </button>
-            <button type="button" className="adv-ctx-pill" onClick={() => onEditStep(2)}>
-              <span className="adv-ctx-lbl">Household</span>
+            <button type="button" className="adv-ctx-pill" onClick={() => onEditStep(3)}>
+              <span className="adv-ctx-lbl">Income</span>
+              <strong>
+                {formatPerMonth(household.income + household.partner_income)}/mo &middot;{" "}
+                {formatMoney(household.wealth)} saved
+              </strong>
+            </button>
+            <button type="button" className="adv-ctx-pill" onClick={() => onEditStep(4)}>
+              <span className="adv-ctx-lbl">Home</span>
               <strong>
                 {household.children} {household.children === 1 ? "child" : "children"} &middot;{" "}
                 {household.housing === "rent"
                   ? "Renting"
                   : household.housing === "mortgage"
                     ? "Home loan"
-                    : "Own home"}{" "}
-                &middot; {formatMoney(household.wealth)} saved
+                    : "Own home"}
               </strong>
             </button>
-            <button type="button" className="adv-ctx-pill" onClick={() => onEditStep(3)}>
-              <span className="adv-ctx-lbl">Personality</span>
+            <button type="button" className="adv-ctx-pill" onClick={() => onEditStep(5)}>
+              <span className="adv-ctx-lbl">Style</span>
               <strong>{describeProfileBadge(wizardProfile)}</strong>
             </button>
           </div>
@@ -457,7 +463,7 @@ export function AdvisorPlanView({
           <div className="adv-alert-error" role="alert">
             Your monthly pay ({formatPerMonth(p.income)}) is below your essential bills (
             {formatPerMonth(p.need)}), so there is no room to save this year. The plan does not count
-            on using your savings while you work. Please check your bills in step 2.
+            on using your savings while you work. Please check your bills in the Home step.
           </div>
         )}
         {noSafeRule && !payBelowNeed && (

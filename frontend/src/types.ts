@@ -447,7 +447,7 @@ export interface TopPolicyItem {
   name: string;
   saving_kind: SavingKind;
   saving_params?: SavingParams;
-  saving_rate: number;
+  saving_rate?: number;
   glide_start: number;
   withdrawal_rate: number;
   feasible: boolean;
